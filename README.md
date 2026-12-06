@@ -16,8 +16,6 @@ Opergent (Operating Agents) is a local chatroom for Windows in which several AIs
 - **Your data stays with you.** It stays on your computer, no AI reaches the data of the app, and commands run in a sandbox or wait for your approval. Only what the AIs read and write goes to their provider.
 - **Comfortable.** Voice input that works on your computer, Windows notifications, topic icons, and a light or dark theme.
 
-Opergent is in development: stage 5 of 6.
-
 ## Contents
 
 - **Get started:** [Requirements](#requirements) · [Install](#install) · [Sign in to Claude](#sign-in-to-claude) · [Sign in to ChatGPT](#sign-in-to-chatgpt) · [Claude sandbox](#claude-sandbox) · [API keys](#api-keys) · [API chat](#api-chat) · [Update](#update) · [Test a pull request](#test-a-pull-request)
