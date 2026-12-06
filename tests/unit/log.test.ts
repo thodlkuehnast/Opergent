@@ -137,7 +137,7 @@ describe('log files', () => {
     await writeFile(path.join(dir, '2026-11.md'), formatEntry(entry('a', 'old')))
     await writeFile(path.join(dir, 'Memory.md'), '# not a log\n')
     const file = path.join(dir, '2026-12.md')
-    await appendEntry(file, 'Log · Test', entry('b', 'Grüße aus Wien'))
+    await appendEntry(file, 'Log · Test', entry('b', 'Grüße, ¡hola!, 你好'))
     const whole = await readTail(dir)
     expect(whole).toMatchObject({ month: '2026-12', cut: false, text: await readFile(file, 'utf8') })
     expect(whole?.text).not.toContain('old')
