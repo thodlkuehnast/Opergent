@@ -18,7 +18,7 @@ Opergent (Operating Agents) is a local chatroom for Windows in which several AIs
 
 ## Contents
 
-- **Get started:** [Requirements](#requirements) · [Install](#install) · [Sign in to Claude](#sign-in-to-claude) · [Sign in to ChatGPT](#sign-in-to-chatgpt) · [Claude sandbox](#claude-sandbox) · [API keys](#api-keys) · [API chat](#api-chat) · [Update](#update) · [Test a pull request](#test-a-pull-request)
+- **Get started:** [Requirements](#requirements) · [Install](#install) · [Sign in to Claude Code](#sign-in-to-claude-code) · [Sign in to ChatGPT](#sign-in-to-chatgpt) · [Claude sandbox](#claude-sandbox) · [API keys](#api-keys) · [API chat](#api-chat) · [Update](#update) · [Test a pull request](#test-a-pull-request)
 - **Use:** [How the AIs work in a room](#how-the-ais-work-in-a-room) · [The tools of the AIs](#the-tools-of-the-ais) · [Inter-room work](#inter-room-work) · [What an AI saw](#what-an-ai-saw) · [Rules](#rules) · [The archivist](#the-archivist) · [The supervisor](#the-supervisor) · [The workspace](#the-workspace) · [Voice input](#voice-input) · [Deleting and clearing](#deleting-and-clearing) · [Topic icons](#topic-icons) · [General](#general) · [Black box](#black-box)
 - **Background:** [Where things live](#where-things-live) · [Security and data](#security-and-data) · [Development](#development) · [License](#license)
 
@@ -47,9 +47,9 @@ npm start
 
 The repository URL is on GitHub under the green Code button. `npm ci` also downloads Electron, Claude Code and Codex (together more than 1 GB), which takes a moment.
 
-## Sign in to Claude
+## Sign in to Claude Code
 
-Claude personas work through the Claude Code that comes with the app. Sign it in once with your Claude subscription: open **Settings** in the app and click **Sign in with Claude**. Claude Code opens a browser window for the sign-in (**Open the sign-in page** opens it again if it did not), and Settings shows **Signed in** with your plan when it is done. **Sign out** ends it. If Claude Code on this computer is signed in already, this step is not needed.
+Claude personas work through the Claude Code that comes with the app. Sign it in once with your Claude subscription: open **Settings** in the app and click **Sign in to Claude Code**. Claude Code opens a browser window for the sign-in (**Open the sign-in page** opens it again if it did not), and Settings shows **Signed in** with your plan when it is done. **Sign out** ends it. If Claude Code on this computer is signed in already, this step is not needed.
 
 Claude Code keeps the sign-in itself, in your user folder (`%USERPROFILE%\.claude`), and shares it with a Claude Code you use yourself on this computer: signing out in the app signs that one out as well. Opergent never reads or passes on the login, shows only the plan and not the email address, and starts Claude Code without API keys, so the subscription is used; only a turn on your API key gets one (see below). If Claude Code's own settings hold an API key, Settings says so, because turns are then billed per use.
 
@@ -83,7 +83,7 @@ Set it up once:
 1. WSL 2: in PowerShell as administrator, `wsl --install --no-distribution`, then restart the computer. If WSL is there already, `wsl --update` brings it up to date.
 2. The Linux “Opergent”: in PowerShell, without administrator rights, `wsl --install Ubuntu-26.04 --name Opergent`. At its first start it asks for a Linux user name and a password; then type `exit`. If WSL does not know `--name`, run `wsl --update` first. If it does not know Ubuntu-26.04, `wsl --list --online` lists the versions; take the newest Ubuntu.
 3. In the app, under **Settings**, **Claude sandbox on this computer** shows what is there. **Set up** installs bubblewrap and socat as root inside “Opergent”, switches off Windows programs there (`enabled=false` and `appendWindowsPath=false` under `[interop]` in its `/etc/wsl.conf`; every other setting stays), installs Claude Code in the version that comes with the app for your Linux user and restarts “Opergent”. Each step shows with ✓. Nothing changes in Windows or in any other Linux, and no administrator rights are needed.
-4. **Sign in with Claude** below it: Claude Code in Linux has a sign-in of its own, separate from the one in Windows, and the app opens its page in your browser. After you sign in, the page shows a code, since Claude Code in Linux cannot get the answer of your browser in Windows by itself: copy all of it, paste it into **Code of the sign-in page** and click **Send code**. The code goes only to Claude Code in “Opergent”. Signing in in PowerShell with `wsl -d Opergent --exec bash -lc "claude auth login"` works as well.
+4. **Sign in to Claude Code** below it: Claude Code in Linux has a sign-in of its own, separate from the one in Windows, and the app opens its page in your browser. After you sign in, the page shows a code, since Claude Code in Linux cannot get the answer of your browser in Windows by itself: copy all of it, paste it into **Code of the sign-in page** and click **Send code**. The code goes only to Claude Code in “Opergent”. Signing in in PowerShell with `wsl -d Opergent --exec bash -lc "claude auth login"` works as well.
 
 When the app comes with a new version of Claude Code, Settings offers **Update**. Until the sandbox is set up, these personas run in Windows as before, where every command needs your approval; the room says so once. Once it is set up but cannot start, for example before an update, a persona says why instead of working without the sandbox. `wsl --unregister Opergent` removes the sandbox with everything in it.
 
@@ -450,3 +450,5 @@ Layout: `src/main` is the Electron main process with everything that touches fil
 ## License
 
 MIT, see [LICENSE](LICENSE). The packages npm installs keep their own licenses. Claude Code and the Claude Agent SDK are not open source: they fall under the terms of Anthropic.
+
+Opergent is an independent project and is not affiliated with or endorsed by Anthropic or OpenAI.

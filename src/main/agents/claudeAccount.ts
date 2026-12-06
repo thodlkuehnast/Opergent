@@ -250,7 +250,7 @@ export class ClaudeAccount {
   async sendCode(code: string): Promise<ClaudeStatus> {
     const running = this.signIn
     if (!running?.command.input) {
-      this.error = 'No sign-in is waiting for a code. Click “Sign in with Claude” first.'
+      this.error = 'No sign-in is waiting for a code. Click “Sign in to Claude Code” first.'
       return this.changed()
     }
     const clean = code.trim()
