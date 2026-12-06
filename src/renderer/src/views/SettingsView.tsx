@@ -484,7 +484,7 @@ function ClaudeSection() {
           <>
             <span className="status off">Not signed in</span>
             <button className="btn small primary" onClick={() => act(() => api.claude.signIn())} disabled={busy}>
-              Sign in with Claude
+              Sign in to Claude Code
             </button>
           </>
         )}
@@ -744,7 +744,7 @@ function ClaudeSandboxSection() {
                   onClick={() => act(() => api.claudeSandbox.signIn())}
                   disabled={busy || status.settingUp}
                 >
-                  Sign in with Claude
+                  Sign in to Claude Code
                 </button>
               </>
             )}

@@ -70,7 +70,7 @@ test('Claude personas in the sandbox: set up, sign in, commands, deleting and si
   await expect(sandbox.getByText('Not set up', { exact: true })).toBeVisible()
   await expect(sandbox.getByRole('button', { name: 'Set up', exact: true })).toBeVisible()
   // Without Claude Code in Linux there is nothing to sign in to yet
-  await expect(sandbox.getByRole('button', { name: 'Sign in with Claude' })).toHaveCount(0)
+  await expect(sandbox.getByRole('button', { name: 'Sign in to Claude Code' })).toHaveCount(0)
   await shot('41-claude-sandbox-not-set-up')
 
   // A persona that may run commands, with the sandbox on: the profile says it is not set up yet
@@ -112,7 +112,7 @@ test('Claude personas in the sandbox: set up, sign in, commands, deleting and si
   await expect(steps.locator('.setup-step.done')).toHaveCount(5)
   await expect(sandbox.locator('.sandbox-need.off')).toHaveCount(0)
   await expect(sandbox.getByText('Not signed in', { exact: true })).toBeVisible()
-  await sandbox.getByRole('button', { name: 'Sign in with Claude' }).click()
+  await sandbox.getByRole('button', { name: 'Sign in to Claude Code' }).click()
   // The sign-in page cannot return to Claude Code in Linux: its code goes there from Settings
   await expect(sandbox.getByText('Sign in on the page in your browser …')).toBeVisible()
   const code = sandbox.getByLabel('Code of the sign-in page')

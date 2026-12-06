@@ -1343,7 +1343,7 @@ test('the Claude sign-in in the settings', async () => {
   await expect(claude).toContainText('Not signed in')
 
   // The sign-in waits for the browser; Cancel ends it
-  await claude.getByRole('button', { name: 'Sign in with Claude' }).click()
+  await claude.getByRole('button', { name: 'Sign in to Claude Code' }).click()
   await expect(claude).toContainText('Waiting for the sign-in in your browser')
   await expect(claude.getByRole('button', { name: 'Open the sign-in page' })).toBeVisible()
   await shot('31-claude-sign-in')
@@ -1352,7 +1352,7 @@ test('the Claude sign-in in the settings', async () => {
   await expect(claude.getByRole('alert')).toHaveCount(0)
 
   // Signed in again once the browser part is done
-  await claude.getByRole('button', { name: 'Sign in with Claude' }).click()
+  await claude.getByRole('button', { name: 'Sign in to Claude Code' }).click()
   await expect(claude).toContainText('Waiting for the sign-in in your browser')
   await expect(claude).toContainText('Claude Max', { timeout: 10_000 })
   await expect(claude.getByRole('button', { name: 'Sign out' })).toBeVisible()
