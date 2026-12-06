@@ -450,3 +450,5 @@ Layout: `src/main` is the Electron main process with everything that touches fil
 ## License
 
 MIT, see [LICENSE](LICENSE). The packages npm installs keep their own licenses. Claude Code and the Claude Agent SDK are not open source: they fall under the terms of Anthropic.
+
+Opergent is an independent project and is not affiliated with or endorsed by Anthropic or OpenAI.
