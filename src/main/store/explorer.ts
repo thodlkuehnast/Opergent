@@ -69,15 +69,17 @@ export async function listFolder(root: string, relPath: string): Promise<FileEnt
 }
 
 /**
- * Files that the system would run rather than show: programs, scripts, shortcuts
- * and installers. An AI may have written them into the work folder, so the app
- * does not start them; it shows them in the file manager instead.
+ * Files that the system would run rather than show: programs, scripts, shortcuts,
+ * installers, and disk images and connections that open with what they carry. An
+ * AI may have written them into the work folder, so the app does not start them;
+ * it shows them in the file manager instead.
  */
 const PROGRAMS =
-  /\.(exe|com|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|mjs|cjs|wsf|wsh|msc|msi|msp|mst|scr|pif|cpl|hta|lnk|url|reg|inf|jar|appref-ms|application|gadget|scf|sct|chm|settingcontent-ms|py|pyw|sh|bash|desktop|appimage|run|command|app)$/i
+  /\.(exe|com|bat|cmd|ps1|psm1|psd1|ps1xml|psc1|vb|vbs|vbe|js|jse|mjs|cjs|ws|wsf|wsh|wsc|msh|msh1|msh2|mshxml|msh1xml|msh2xml|msc|msi|msp|mst|msix|msixbundle|appx|appxbundle|appinstaller|scr|pif|cpl|hta|lnk|url|website|shb|shs|reg|inf|jar|xbap|appref-ms|application|gadget|scf|sct|chm|hlp|settingcontent-ms|library-ms|search-ms|searchconnector-ms|diagcab|iso|img|vhd|vhdx|rdp|xll|mde|accde|ade|adp|py|pyw|sh|bash|desktop|appimage|run|command|app)$/i
 
 export function startsProgram(file: string): boolean {
-  return PROGRAMS.test(file)
+  // Windows drops dots and spaces at the end of a name: “setup.exe.” runs as setup.exe.
+  return PROGRAMS.test(file.replace(/[. ]+$/, ''))
 }
 
 /** Files the editor opens. */

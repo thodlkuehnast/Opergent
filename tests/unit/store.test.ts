@@ -839,7 +839,7 @@ describe('explorer', () => {
   })
 
   it('does not start programs, scripts or shortcuts, only shows them', () => {
-    for (const name of ['setup.exe', 'run.BAT', 'x.cmd', 'tool.ps1', 'a.vbs', 'b.js', 'c.hta', 'd.lnk', 'e.msi', 'f.py', 'g.sh', 'h.url', 'i.reg', 'j.scr']) {
+    for (const name of ['setup.exe', 'run.BAT', 'x.cmd', 'tool.ps1', 'a.vbs', 'b.js', 'c.hta', 'd.lnk', 'e.msi', 'f.py', 'g.sh', 'h.url', 'i.reg', 'j.scr', 'k.msix', 'l.appinstaller', 'm.diagcab', 'n.iso', 'o.vhdx', 'p.rdp', 'q.search-ms', 'r.xll', 'setup.exe.', 'setup.exe .']) {
       expect(startsProgram(path.join('C:', 'work', name)), name).toBe(true)
     }
     for (const name of ['README.md', 'report.pdf', 'photo.jpg', 'index.html', 'data.json', 'notes.txt', 'sheet.xlsx', 'jsdoc', 'archive.zip']) {

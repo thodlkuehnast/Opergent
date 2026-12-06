@@ -158,7 +158,8 @@ export function registerIpc(ctx: AppContext): void {
       private: layout.privateDir,
       backup: layout.backup
     }
-    const folder = folders[str(target, 'folder') as FolderTarget]
+    const name = str(target, 'folder')
+    const folder = Object.hasOwn(folders, name) ? folders[name as FolderTarget] : undefined
     if (!folder) throw new Error('Unknown folder.')
     if (!(await exists(folder))) throw new Error('This folder does not exist yet.')
     await openPath(folder)
