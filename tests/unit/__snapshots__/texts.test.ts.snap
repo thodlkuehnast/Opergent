@@ -882,7 +882,7 @@ We ship on Fridays.
     "fingerprints": [
       "2:look_up,read_memory,record_decision,remember",
       "2:look_up,post_to_main_room,read_memory,record_decision,remember",
-      "2:",
+      "1:",
     ],
     "main": [
       {

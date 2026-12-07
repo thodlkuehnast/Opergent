@@ -43,6 +43,8 @@ describe('the tools of the app', () => {
     expect(toolsIn('main').map((t) => t.name)).toEqual(['remember', 'read_memory', 'look_up', 'record_decision'])
     expect(toolsIn('research').map((t) => t.name)).toContain('post_to_main_room')
     expect(appToolsFingerprint(toolsIn('main'))).toBe('2:look_up,read_memory,record_decision,remember')
+    // Without tools nothing changes between versions: the session of a black box goes on.
+    expect(appToolsFingerprint([])).toBe('1:')
   })
 
   it('describes the input as JSON Schema for Codex', () => {
