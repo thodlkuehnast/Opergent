@@ -24,7 +24,7 @@ import type { Persona, TokenCounts } from '../../src/shared/types'
 const binary = findCodex()
 const enabled = process.env.OPERGENT_REAL_CODEX === '1' && binary !== null && process.platform !== 'win32'
 
-type Body = { input?: { type?: string; role?: string; content?: { text?: string }[] }[]; tools?: unknown[] }
+type Body = { input?: { type?: string; role?: string; content?: { text?: string }[]; tools?: unknown[] }[]; tools?: unknown[] }
 type Respond = (body: Body, send: (type: string, data: object) => void) => boolean | void
 
 let server: http.Server
@@ -51,10 +51,14 @@ function callTool(send: (type: string, data: object) => void, id: string, name: 
 
 type Offered = { namespace: string | null; name: string; parameters?: unknown }
 
-/** The function tools Codex offers the model in a request, also those in a namespace. */
+/**
+ * The function tools Codex offers the model in a request, also those in a namespace: in the
+ * tools of the request, or at the start of its input for models on Responses Lite, such as GPT-6.2 Sol.
+ */
 function offered(body: Body): Offered[] {
   const tools: Offered[] = []
-  for (const raw of body.tools ?? []) {
+  const additional = (body.input ?? []).filter((i) => i.type === 'additional_tools').flatMap((i) => i.tools ?? [])
+  for (const raw of [...(body.tools ?? []), ...additional]) {
     const tool = raw as { type?: string; name?: string; parameters?: unknown; tools?: { name?: string; parameters?: unknown }[] }
     if (tool.type === 'namespace') {
       for (const inner of tool.tools ?? []) tools.push({ namespace: tool.name ?? null, name: String(inner.name), parameters: inner.parameters })
