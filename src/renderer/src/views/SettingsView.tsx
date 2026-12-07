@@ -449,7 +449,7 @@ function ClaudeSection() {
 
   if (!status) return <p className="hint">Asking Claude Code …</p>
   if (!status.installed) {
-    return <p className="hint">Claude Code is missing. Run “npm install” in the app folder and start the app again.</p>
+    return <p className="hint">Claude Code is missing. Run the installer again (from source: “npm install” in the app folder) and start the app again.</p>
   }
   const plan = status.plan ? (CLAUDE_PLANS[status.plan] ?? status.plan) : ''
   const how = status.method === 'subscription' ? (plan ? `Claude ${plan}` : 'Claude plan') : status.method === 'api-key' ? 'Anthropic API key' : 'Other sign-in'
@@ -490,7 +490,7 @@ function ClaudeSection() {
         )}
       </div>
       {status.signingIn && (
-        <p className="hint">If the page shows a code to paste instead, cancel here and sign in with “npm run login” in the app folder.</p>
+        <p className="hint">If the page shows a code to paste instead, cancel here and sign in from a terminal, as the README describes under “Sign in to Claude Code”.</p>
       )}
       {status.signedIn && status.method === 'api-key' && (
         <p className="hint">
@@ -976,7 +976,7 @@ function CodexSection() {
 
   if (!status) return <p className="hint">Asking Codex …</p>
   if (!status.installed) {
-    return <p className="hint">Codex is missing. Run “npm install” in the app folder and start the app again.</p>
+    return <p className="hint">Codex is missing. Run the installer again (from source: “npm install” in the app folder) and start the app again.</p>
   }
   const plan = status.plan ? PLAN_NAMES[status.plan] ?? status.plan : ''
   const setUp = (mode: SandboxSetupMode) => act(() => api.codex.setUpSandbox(mode))

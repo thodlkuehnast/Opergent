@@ -24,9 +24,9 @@ Opergent (Operating Agents) is a local chatroom for Windows in which several AIs
 
 ## Requirements
 
-- Windows 10 or 11
-- [Node.js](https://nodejs.org) 22.12 or newer (LTS)
+- Windows 10 or 11, 64-bit
 - [Git for Windows](https://git-scm.com/download/win) (Claude Code also uses its Git Bash)
+- Only to run it from source: [Node.js](https://nodejs.org) 22.12 or newer (LTS)
 - A Claude subscription (Pro, Max, Team or Enterprise), or an Anthropic API key, for Claude personas
 - A ChatGPT plan that includes Codex, or an OpenAI API key, for OpenAI personas
 - For the Claude sandbox: WSL 2, the Windows Subsystem for Linux (see Claude sandbox)
@@ -34,7 +34,17 @@ Opergent (Operating Agents) is a local chatroom for Windows in which several AIs
 
 ## Install
 
-The base folder is `Opergent` in your Documents folder, usually `%USERPROFILE%\Documents\Opergent`; **Settings** shows where it is. Clone the repository into a folder named `app` inside it. Use the Command Prompt (cmd), not PowerShell:
+The base folder is `Opergent` in your Documents folder, usually `%USERPROFILE%\Documents\Opergent`; **Settings** shows where it is.
+
+### With the installer
+
+Download `Opergent-Setup-<version>.exe` from the newest release on the [Releases](../../releases) page of this repository and run it. It installs Opergent for your Windows user, without administrator rights, into `%LOCALAPPDATA%\Programs\opergent`, and adds it to the desktop and the Start menu. Claude Code and Codex come with it, so Node.js is not needed. The installer is not signed, so Windows SmartScreen may say that it protected your PC: click **More info**, then **Run anyway**.
+
+To uninstall Opergent, use **Settings → Apps** in Windows. Your base folder and `%APPDATA%\Opergent` stay.
+
+### From source
+
+Clone the repository into a folder named `app` inside the base folder. Use the Command Prompt (cmd), not PowerShell:
 
 ```
 mkdir "%USERPROFILE%\Documents\Opergent"
@@ -53,14 +63,20 @@ Claude personas work through the Claude Code that comes with the app. Sign it in
 
 Claude Code keeps the sign-in itself, in your user folder (`%USERPROFILE%\.claude`), and shares it with a Claude Code you use yourself on this computer: signing out in the app signs that one out as well. Opergent never reads or passes on the login, shows only the plan and not the email address, and starts Claude Code without API keys, so the subscription is used; only a turn on your API key gets one (see below). If Claude Code's own settings hold an API key, Settings says so, because turns are then billed per use.
 
-From a terminal, the same works with:
+From a terminal (cmd), the same works with the Claude Code of the app. With the installer:
+
+```
+"%LOCALAPPDATA%\Programs\opergent\resources\app\node_modules\@anthropic-ai\claude-agent-sdk-win32-x64\claude.exe" auth login --claudeai
+```
+
+From source:
 
 ```
 cd /d "%USERPROFILE%\Documents\Opergent\app"
 npm run login
 ```
 
-`npm run claude -- auth status` shows whether you are signed in. This way is also the one to take if the sign-in page shows a code to paste.
+`auth status` in place of `auth login --claudeai` (from source: `npm run claude -- auth status`) shows whether you are signed in. This way is also the one to take if the sign-in page shows a code to paste.
 
 Claude Code in the Claude sandbox signs in on its own (see Claude sandbox).
 
@@ -119,6 +135,10 @@ With **Work mode: API chat** in its profile, a persona talks with the model dire
 
 ## Update
 
+With the installer: download the installer of the new version and run it. It replaces the app and keeps your data.
+
+From source:
+
 ```
 cd /d "%USERPROFILE%\Documents\Opergent\app"
 git switch main
@@ -138,6 +158,8 @@ npm start
 ```
 
 `git switch main` takes you back to the main version.
+
+Every pull request also gets an installer: on GitHub, the run **Installer** under **Checks** keeps it for seven days under **Artifacts**.
 
 ## How the AIs work in a room
 
@@ -396,7 +418,7 @@ With Codex, the app turns off the lines Codex adds about the computer and its pe
 
 ```
 Opergent\
-  app\                this repository, program code only
+  app\                this repository, program code only, when you run it from source
   data\               personas, General Rules, your texts of the page Rules, topics and logs, not in the repository; no AI reaches it
     private\          your private folder
     backup\           daily backup of data, without your private folder
@@ -404,6 +426,8 @@ Opergent\
     <topic id>\       default work folder of a topic
     blank\            empty folder in which black box AIs work
 ```
+
+With the installer, the program is in `%LOCALAPPDATA%\Programs\opergent` instead, and the base folder has no `app` folder.
 
 When the app starts in a base folder with the older layout, it moves `private`, `data_backup` and `blank` to these places once. Claude Code then starts a new session for a black box AI, since its folder moved.
 
@@ -442,13 +466,16 @@ Each room folder in `data` also holds `sessions.json`, which notes the session e
 - `npm run typecheck` checks the types.
 - `npm test` runs the logic tests (Vitest).
 - `npm run test:e2e` builds the app and tests the interface (Playwright with Electron).
+- `npm run dist` builds the Windows installer into `dist` (on Windows).
 
-The tests never start the real Claude Code or Codex and never reach the APIs: they use stand-ins (`src/main/agents/fake.ts`, `src/main/agents/codex/fake.ts` and, for API chat, `src/main/agents/apichat/fake.ts`), which the app also uses when it is started with `OPERGENT_FAKE_CLAUDE=1`. With `OPERGENT_FAKE_CLAUDE_SANDBOX` set as well (`missing-wsl`, `missing`, `not-set-up`, `outdated` or `ready`), the app offers the Claude sandbox with a stand-in for WSL (`src/main/agents/wsl/fake.ts`), also off Windows. Then the API keys stay in memory, and a key that ends in `-bad` counts as refused; “hit the claude limit” or “hit the chatgpt limit” in a post makes the stand-in report a reached limit of the plan. The stand-in of the archivist gives a topic an icon from words such as website, garden or trip, and a folder for others. In API chat, “fail login” fails as if the key were refused and “hit the key limit” as if it reached a rate limit; the Models API of the stand-in lists three Claude models more than the app: one not in its list, one without effort levels and a deprecated one. The ways to the real APIs are tested against a stand-in server on this computer (`tests/unit/apichat-providers.test.ts`). `OPERGENT_REAL_CODEX=1 npx vitest run tests/unit/codex-real.test.ts` runs a Codex turn against the real Codex, with a stand-in for the OpenAI server, and `OPERGENT_REAL_CLAUDE=1 npx vitest run tests/unit/claude-real.test.ts` runs a Claude turn with a tool of the app against the real Claude Code, with a stand-in for the Anthropic API. Neither needs a sign-in. Voice input is tested with a stand-in for the download and the speech model (`src/main/voice/fake.ts`) and a pretend microphone; `OPERGENT_WHISPER_MODEL=<model file> OPERGENT_WHISPER_WAV=<recording at 16 kHz> npx vitest run tests/unit/whisper-real.test.ts` runs the real whisper.cpp.
+On GitHub, the workflow `.github/workflows/installer.yml` builds the installer on Windows for every pull request, installs it there and checks the installed app (`tests/installer`): Claude Code and Codex are in it and start, and Settings finds both. Only this check starts the real Claude Code and Codex, and only to ask for their version and whether they are signed in. Run by hand on `main` (**Actions → Installer → Run workflow**), it also puts the installer into a draft release of the version in `package.json`; publishing it stays a step by hand.
+
+Apart from that check, the tests never start the real Claude Code or Codex and never reach the APIs: they use stand-ins (`src/main/agents/fake.ts`, `src/main/agents/codex/fake.ts` and, for API chat, `src/main/agents/apichat/fake.ts`), which the app also uses when it is started with `OPERGENT_FAKE_CLAUDE=1`. With `OPERGENT_FAKE_CLAUDE_SANDBOX` set as well (`missing-wsl`, `missing`, `not-set-up`, `outdated` or `ready`), the app offers the Claude sandbox with a stand-in for WSL (`src/main/agents/wsl/fake.ts`), also off Windows. Then the API keys stay in memory, and a key that ends in `-bad` counts as refused; “hit the claude limit” or “hit the chatgpt limit” in a post makes the stand-in report a reached limit of the plan. The stand-in of the archivist gives a topic an icon from words such as website, garden or trip, and a folder for others. In API chat, “fail login” fails as if the key were refused and “hit the key limit” as if it reached a rate limit; the Models API of the stand-in lists three Claude models more than the app: one not in its list, one without effort levels and a deprecated one. The ways to the real APIs are tested against a stand-in server on this computer (`tests/unit/apichat-providers.test.ts`). `OPERGENT_REAL_CODEX=1 npx vitest run tests/unit/codex-real.test.ts` runs a Codex turn against the real Codex, with a stand-in for the OpenAI server, and `OPERGENT_REAL_CLAUDE=1 npx vitest run tests/unit/claude-real.test.ts` runs a Claude turn with a tool of the app against the real Claude Code, with a stand-in for the Anthropic API. Neither needs a sign-in. Voice input is tested with a stand-in for the download and the speech model (`src/main/voice/fake.ts`) and a pretend microphone; `OPERGENT_WHISPER_MODEL=<model file> OPERGENT_WHISPER_WAV=<recording at 16 kHz> npx vitest run tests/unit/whisper-real.test.ts` runs the real whisper.cpp.
 
 Layout: `src/main` is the Electron main process with everything that touches files, `src/main/agents` runs the AIs (Claude Code through the Agent SDK, Codex through its app server, API chat through the SDKs of Anthropic and OpenAI), `src/preload` is the bridge to the window, `src/renderer` is the React interface, and `src/shared` holds the shared types. The app icon is in `resources`.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The packages npm installs keep their own licenses. Claude Code and the Claude Agent SDK are not open source: they fall under the terms of Anthropic.
+MIT, see [LICENSE](LICENSE). The packages npm installs, which the installer contains as well, keep their own licenses. Claude Code and the Claude Agent SDK are not open source: they fall under the terms of Anthropic.
 
 Opergent is an independent project and is not affiliated with or endorsed by Anthropic or OpenAI.

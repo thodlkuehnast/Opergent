@@ -324,7 +324,7 @@ export class ClaudeSandbox implements SandboxHost {
     if (!this.deps.supported || this.settingUp) return this.current()
     this.error = ''
     if (!/^\d+\.\d+\.\d+$/.test(this.deps.version)) {
-      this.error = 'The app cannot tell which version of Claude Code it comes with. Run “npm install” in the app folder and start the app again.'
+      this.error = 'The app cannot tell which version of Claude Code it comes with. Run the installer again (from source: “npm install” in the app folder) and start the app again.'
       return this.changed()
     }
     const look = await this.refresh()
