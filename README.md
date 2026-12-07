@@ -34,6 +34,11 @@ Opergent (Operating Agents) is a local chatroom for Windows in which several AIs
 
 ## Install
 
+There are two ways to install Opergent, and you choose: **with the installer** or **from source**. Both give you the same app, with the same data in the same folders.
+
+- **With the installer:** the simplest way. It needs no Node.js and no command line. You get the published versions, and an update is the installer of the next one.
+- **From source:** with Git, Node.js and a few commands. You get every change as soon as it is on `main`, and you can try a pull request before it is merged (see Test a pull request).
+
 The base folder is `Opergent` in your Documents folder, usually `%USERPROFILE%\Documents\Opergent`; **Settings** shows where it is.
 
 ### With the installer
@@ -56,6 +61,10 @@ npm start
 ```
 
 The repository URL is on GitHub under the green Code button. `npm ci` also downloads Electron, Claude Code and Codex (together more than 1 GB), which takes a moment.
+
+### Switching between them
+
+You can switch at any time, and your data, sign-ins and API keys stay. From source to the installer: install it and start Opergent from the Start menu from then on; the folder `app` can stay for trying pull requests. From the installer to source: set up the folder `app` as above and start the app with `npm start`; the installed app can stay or be uninstalled. Only one of them runs at a time: starting the other one brings the open window to the front.
 
 ## Sign in to Claude Code
 
