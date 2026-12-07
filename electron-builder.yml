@@ -1,0 +1,33 @@
+# The Windows installer. The workflow in .github/workflows/installer.yml builds it
+# on Windows; `npm run dist` does the same on a Windows computer.
+appId: Opergent
+productName: Opergent
+directories:
+  output: dist
+files:
+  - out/**
+  - resources/icon.ico
+  - resources/icon.png
+  - LICENSE
+# Claude Code and Codex run as programs of their own, so the app stays plain files
+# rather than an asar archive, from which Windows cannot start them.
+asar: false
+# The native modules (koffi, the keyring, Whisper) come prebuilt for Node-API.
+npmRebuild: false
+publish: null
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+  executableName: Opergent
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Opergent-Setup-${version}.exe
+  shortcutName: Opergent
+  uninstallDisplayName: Opergent
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
