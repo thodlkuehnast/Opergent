@@ -1336,7 +1336,7 @@ export class AgentEngine {
     }
     const codex = this.deps.codex
     if (!codex?.spawn) {
-      const error = { kind: 'other' as const, message: 'Codex is missing. Run “npm install” in the app folder and start the app again.' }
+      const error = { kind: 'other' as const, message: 'Codex is missing. Run the installer again (from source: “npm install” in the app folder) and start the app again.' }
       return { sessionId: resume, text: '', error, usage: null, tokens: null, apiKeySource: null, stopped: false }
     }
     const { sections } = params

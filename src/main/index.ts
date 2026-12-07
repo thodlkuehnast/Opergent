@@ -177,7 +177,7 @@ function claudeCommands(): RunClaude | null {
   if (fake) return createFakeClaudeRunner({ signedIn: process.env.OPERGENT_FAKE_CLAUDE_SIGNED_IN !== '0' })
   const binary = findClaude()
   if (!binary) {
-    console.warn('Claude Code is missing; Claude personas cannot answer. Run “npm install”.')
+    console.warn('Claude Code is missing; Claude personas cannot answer. Run the installer again (from source: “npm install”).')
     return null
   }
   return claudeRunner(binary, () => claudeEnv(process.env), app.getPath('userData'))
@@ -223,7 +223,7 @@ function codexSpawn(): SpawnCodex | null {
   if (codexProgram === undefined) {
     const binary = findCodex()
     codexProgram = binary ? spawnCodexProcess(binary) : null
-    if (!binary) console.warn('Codex is missing; OpenAI personas cannot answer. Run “npm install”.')
+    if (!binary) console.warn('Codex is missing; OpenAI personas cannot answer. Run the installer again (from source: “npm install”).')
   }
   return codexProgram
 }
