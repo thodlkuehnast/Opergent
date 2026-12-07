@@ -6,8 +6,6 @@ name: Codex
 
 on:
   pull_request:
-  push:
-    branches: [supervisor-gpt]
 
 permissions:
   contents: read
