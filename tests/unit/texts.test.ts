@@ -262,8 +262,8 @@ describe('texts you change', () => {
     expect(remember.description).toBe('Notiere nur, was Alex entschieden hat.')
     expect((appToolSchema(remember).properties as Record<string, Record<string, unknown>>).reason.description).toBeUndefined()
     expect(changed.filter((t) => t.edited).map((t) => t.name)).toEqual(['remember'])
-    expect(appToolsFingerprint(own)).toBe('1:look_up,read_memory,record_decision,remember')
-    expect(appToolsFingerprint(changed)).toMatch(/^1:look_up,read_memory,record_decision,remember:[0-9a-f]{12}$/)
+    expect(appToolsFingerprint(own)).toBe('2:look_up,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(changed)).toMatch(/^2:look_up,read_memory,record_decision,remember:[0-9a-f]{12}$/)
     expect(appToolsFingerprint(appToolsFor({ ...target, texts: edited({ 'tool.remember': 'Something else.' }) }))).not.toBe(appToolsFingerprint(changed))
   })
 

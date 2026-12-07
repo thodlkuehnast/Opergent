@@ -250,7 +250,7 @@ describe.skipIf(!enabled)('Codex turn with the real program', { timeout: 30_000 
     expect(calls).toEqual([{ note: 'note 1' }])
     expect(first.seen.tools[0]).toBe('mcp__opergent__remember {"note":"note 1"}')
     const tools = offered(JSON.parse(bodies.at(-1)!) as Body)
-    expect(tools.find((t) => t.name === 'remember')?.parameters).toMatchObject({ type: 'object', properties: { note: { type: 'string' } } })
+    expect(tools.find((t) => t.name === 'remember')).toMatchObject({ namespace: 'opergent', parameters: { type: 'object', properties: { note: { type: 'string' } } } })
 
     // A resumed session keeps the tools it started with.
     const second = turn({ resume: result.sessionId, prompt: 'Again', appTools: [remember] })

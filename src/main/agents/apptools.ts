@@ -262,8 +262,8 @@ export function appToolsFor(target: AppToolTarget): AppTool[] {
   return tools
 }
 
-/** Goes up when the tools change, so that sessions of Codex start again with the new ones. */
-const APP_TOOLS_VERSION = 1
+/** Goes up when the tools change, so that sessions of Codex start again with the new ones. 2: in a namespace of their own. */
+const APP_TOOLS_VERSION = 2
 
 /**
  * The tools a session of Codex starts with; it keeps them, so a session with

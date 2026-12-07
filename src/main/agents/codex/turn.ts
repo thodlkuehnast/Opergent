@@ -7,7 +7,7 @@ import path from 'node:path'
 import type { PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
 import { isCommandRule, ruleMayCover } from '../../../shared/rules'
 import type { PlanLimits, TokenCounts } from '../../../shared/types'
-import { APP_TOOL_PREFIX, appToolSchema, type AppTool } from '../apptools'
+import { APP_TOOL_PREFIX, APP_TOOL_SERVER, appToolSchema, type AppTool } from '../apptools'
 import type { ClaudeTurnResult, PermissionAsk, TurnErrorKind } from '../claude'
 import { codexArgs, LOCKED_PROFILE, lockedSandbox, type CodexSetup } from './config'
 import { CodexClient, exitMessage, RpcError, type SpawnCodex } from './rpc'
@@ -348,7 +348,15 @@ export class CodexTurn {
       } else {
         if ('developer' in params.instructions) thread.developerInstructions = params.instructions.developer
         if (params.appTools.length) {
-          thread.dynamicTools = params.appTools.map((t) => ({ type: 'function', name: t.name, description: t.description, inputSchema: appToolSchema(t) }))
+          // In a namespace of their own, which Codex offers the model as calls of their own (see config.ts).
+          thread.dynamicTools = [
+            {
+              type: 'namespace',
+              name: APP_TOOL_SERVER,
+              description: '',
+              tools: params.appTools.map((t) => ({ type: 'function', name: t.name, description: t.description, inputSchema: appToolSchema(t) }))
+            }
+          ]
         }
         const started = await client.request<{ thread: { id: string }; activePermissionProfile?: unknown }>('thread/start', {
           ...thread,
@@ -608,8 +616,8 @@ export class CodexTurn {
   private async toolCall(p: Record<string, unknown>): Promise<{ contentItems: { type: 'inputText'; text: string }[]; success: boolean }> {
     const answer = (text: string, success: boolean) => ({ contentItems: [{ type: 'inputText' as const, text }], success })
     if (this.stopRequested) return answer('The user stopped this turn.', false)
-    const tool = this.params.appTools.find((t) => t.name === p.tool)
-    if (!tool || (p.namespace !== null && p.namespace !== undefined)) return answer(`Unknown tool ${String(p.tool ?? '')}.`, false)
+    const tool = p.namespace === APP_TOOL_SERVER ? this.params.appTools.find((t) => t.name === p.tool) : undefined
+    if (!tool) return answer(`Unknown tool ${String(p.tool ?? '')}.`, false)
     const result = await tool.run(toolArguments(p.arguments))
     return answer(result.text, !result.isError)
   }

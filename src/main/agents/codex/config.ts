@@ -5,6 +5,7 @@
 // Windows sandbox.
 
 import type { Persona } from '../../../shared/types'
+import { APP_TOOL_SERVER } from '../apptools'
 import { withoutSecrets } from '../env'
 
 export type SandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
@@ -122,6 +123,9 @@ const ALWAYS: Record<string, TomlValue> = {
   'agents.enabled': false,
   // The app asks you; Codex must not ask in its own way.
   'tools.experimental_request_user_input.enabled': false,
+  // The app's tools (in their namespace, see turn.ts) are calls of their own, also for models that otherwise call
+  // tools only from scripts, such as GPT-6.2 Sol: without commands, nothing runs such scripts.
+  'features.code_mode.direct_only_tool_namespaces': [APP_TOOL_SERVER],
   // On Windows, commands run in the process isolation of Windows itself (MXC) where Windows has it, with no setup; otherwise in the sandbox set up under Settings.
   'features.prefer_mxc': true,
   // Codex still marks MXC as under development; no warning about it.

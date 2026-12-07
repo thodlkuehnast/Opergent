@@ -46,6 +46,8 @@ describe('Codex setup', () => {
     expect(flags).not.toContain('features.shell_tool=false')
     // On Windows, Codex isolates commands with MXC where Windows has it.
     expect(flags).toContain('features.prefer_mxc=true')
+    // The app's tools are calls of their own, also for models that call tools only from scripts.
+    expect(flags).toContain('features.code_mode.direct_only_tool_namespaces=["opergent"]')
     const box = codexArgs(codexSetup(persona(), true))
     expect(box).toContain('features.shell_tool=false')
     expect(box).toContain('features.view_image=false')
