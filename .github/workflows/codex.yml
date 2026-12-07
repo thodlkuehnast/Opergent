@@ -1,0 +1,40 @@
+# Runs the tests with the real Codex program that comes with the app
+# (tests/unit/codex-real.test.ts) on Linux. A stand-in for the OpenAI server
+# runs on the runner itself: no sign-in, no key and no traffic to OpenAI.
+
+name: Codex
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-codex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Ubuntu lets only programs it knows create user namespaces; Codex's sandbox (bubblewrap) needs them.
+      - name: Let the Codex sandbox run
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Test with the real Codex
+        run: npx vitest run tests/unit/codex-real.test.ts
+        env:
+          OPERGENT_REAL_CODEX: '1'

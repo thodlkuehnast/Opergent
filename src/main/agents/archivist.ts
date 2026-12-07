@@ -63,7 +63,7 @@ const RECAP_POST_CHARS = 3000
 export const ARCHIVIST_INTRO = 'You are the archivist of Opergent'
 
 /** Codex without commands, web or anything about the computer: only the archivist's tools. */
-const CODEX_SETUP: CodexSetup = { sandbox: 'read-only', approvalPolicy: 'never', shell: false, web: false, sandboxed: false, blackBox: true }
+export const CODEX_SETUP: CodexSetup = { sandbox: 'read-only', approvalPolicy: 'never', shell: false, web: false, sandboxed: false, blackBox: true }
 
 export type ArchivistTrigger = 'time' | 'full' | 'button'
 

@@ -880,8 +880,8 @@ We ship on Fridays.
   },
   "tools": {
     "fingerprints": [
-      "1:look_up,read_memory,record_decision,remember",
-      "1:look_up,post_to_main_room,read_memory,record_decision,remember",
+      "2:look_up,read_memory,record_decision,remember",
+      "2:look_up,post_to_main_room,read_memory,record_decision,remember",
       "1:",
     ],
     "main": [

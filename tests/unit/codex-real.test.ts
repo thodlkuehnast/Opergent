@@ -12,6 +12,7 @@ import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { AppTool } from '../../src/main/agents/apptools'
+import { CODEX_SETUP } from '../../src/main/agents/archivist'
 import type { PermissionAsk } from '../../src/main/agents/claude'
 import { findCodex } from '../../src/main/agents/codex/binary'
 import { codexEnv, codexSetup } from '../../src/main/agents/codex/config'
@@ -23,7 +24,8 @@ import type { Persona, TokenCounts } from '../../src/shared/types'
 const binary = findCodex()
 const enabled = process.env.OPERGENT_REAL_CODEX === '1' && binary !== null && process.platform !== 'win32'
 
-type Respond = (body: { input?: { type?: string; role?: string; content?: { text?: string }[] }[] }, send: (type: string, data: object) => void) => boolean | void
+type Body = { input?: { type?: string; role?: string; content?: { text?: string }[]; tools?: unknown[] }[]; tools?: unknown[] }
+type Respond = (body: Body, send: (type: string, data: object) => void) => boolean | void
 
 let server: http.Server
 let port = 0
@@ -41,10 +43,35 @@ function call(send: (type: string, data: object) => void, id: string, cmd: strin
   callTool(send, id, 'exec_command', { cmd })
 }
 
-function callTool(send: (type: string, data: object) => void, id: string, name: string, args: object): void {
-  const item = { type: 'function_call', id, call_id: id, name, arguments: JSON.stringify(args) }
+function callTool(send: (type: string, data: object) => void, id: string, name: string, args: object, namespace: string | null = null): void {
+  const item = { type: 'function_call', id, call_id: id, name, ...(namespace ? { namespace } : {}), arguments: JSON.stringify(args) }
   send('response.output_item.added', { output_index: 0, item: { ...item, arguments: '' } })
   send('response.output_item.done', { output_index: 0, item })
+}
+
+type Offered = { namespace: string | null; name: string; parameters?: unknown }
+
+/**
+ * The function tools Codex offers the model in a request, also those in a namespace: in the
+ * tools of the request, or at the start of its input for models on Responses Lite, such as GPT-6.2 Sol.
+ */
+function offered(body: Body): Offered[] {
+  const tools: Offered[] = []
+  const additional = (body.input ?? []).filter((i) => i.type === 'additional_tools').flatMap((i) => i.tools ?? [])
+  for (const raw of [...(body.tools ?? []), ...additional]) {
+    const tool = raw as { type?: string; name?: string; parameters?: unknown; tools?: { name?: string; parameters?: unknown }[] }
+    if (tool.type === 'namespace') {
+      for (const inner of tool.tools ?? []) tools.push({ namespace: tool.name ?? null, name: String(inner.name), parameters: inner.parameters })
+    } else if (tool.name) tools.push({ namespace: null, name: tool.name, parameters: tool.parameters })
+  }
+  return tools
+}
+
+/** Calls the tool the way Codex offered it, or says that it has none. */
+function callOffered(body: Body, send: (type: string, data: object) => void, id: string, name: string, args: object): void {
+  const tool = offered(body).find((t) => t.name === name)
+  if (tool) callTool(send, id, name, args, tool.namespace)
+  else say(send, `${id}-none`, `I have no tool called ${name}.`)
 }
 
 function persona(changes: Partial<Persona> = {}): Persona {
@@ -213,7 +240,7 @@ describe.skipIf(!enabled)('Codex turn with the real program', { timeout: 30_000 
       n++
       // In every turn: first the call, then the answer once the tool's output came back.
       const last = (body.input ?? []).at(-1)
-      if (last?.type !== 'function_call_output') callTool(send, `t${n}`, 'remember', { note: `note ${n}` })
+      if (last?.type !== 'function_call_output') callOffered(body, send, `t${n}`, 'remember', { note: `note ${n}` })
       else say(send, `m${n}`, 'Kept it.')
     }
     const first = turn({ appTools: [remember] })
@@ -222,8 +249,8 @@ describe.skipIf(!enabled)('Codex turn with the real program', { timeout: 30_000 
     expect(result.text).toBe('Kept it.')
     expect(calls).toEqual([{ note: 'note 1' }])
     expect(first.seen.tools[0]).toBe('mcp__opergent__remember {"note":"note 1"}')
-    const tools = (JSON.parse(bodies.at(-1)!) as { tools?: { name?: string; parameters?: unknown }[] }).tools ?? []
-    expect(tools.find((t) => t.name === 'remember')?.parameters).toMatchObject({ type: 'object', properties: { note: { type: 'string' } } })
+    const tools = offered(JSON.parse(bodies.at(-1)!) as Body)
+    expect(tools.find((t) => t.name === 'remember')).toMatchObject({ namespace: 'opergent', parameters: { type: 'object', properties: { note: { type: 'string' } } } })
 
     // A resumed session keeps the tools it started with.
     const second = turn({ resume: result.sessionId, prompt: 'Again', appTools: [remember] })
@@ -231,8 +258,42 @@ describe.skipIf(!enabled)('Codex turn with the real program', { timeout: 30_000 
     expect(again.error).toBeNull()
     expect(again.text).toBe('Kept it.')
     expect(calls).toHaveLength(2)
-    const resumedTools = (JSON.parse(bodies.at(-1)!) as { tools?: { name?: string }[] }).tools ?? []
-    expect(resumedTools.some((t) => t.name === 'remember')).toBe(true)
+    expect(offered(JSON.parse(bodies.at(-1)!) as Body).some((t) => t.name === 'remember')).toBe(true)
+  })
+
+  // GPT-6.2 Sol and other new models of OpenAI call tools in Codex only from scripts (code mode),
+  // which need commands. The tools of the app must reach them also without: the supervisor
+  // decides with them, the archivist keeps the memories, a persona that may only talk remembers.
+  it.each([
+    ['the supervisor and the archivist', CODEX_SETUP, { base: 'You are the supervisor.' }],
+    ['a persona that may only talk', codexSetup(persona({ rights: 'talk' }), false), { developer: 'PERSONA-PROMPT' }],
+    ['a persona with commands in the sandbox', codexSetup(persona(), false), { developer: 'PERSONA-PROMPT' }]
+  ] as const)('gives GPT-6.2 Sol the tools of the app as calls of their own: %s', async (_who, setup, instructions) => {
+    const calls: unknown[] = []
+    const decide: AppTool = {
+      name: 'decide',
+      description: 'Decide on the card.',
+      shape: { choice: z.string().describe('The option you choose.') },
+      run: async (input) => {
+        calls.push(input)
+        return { text: 'Decided.', isError: false }
+      }
+    }
+    const offers: Offered[][] = []
+    let n = 0
+    respond = (body, send) => {
+      n++
+      offers.push(offered(body))
+      const last = (body.input ?? []).at(-1)
+      if (last?.type !== 'function_call_output') callOffered(body, send, `d${n}`, 'decide', { choice: 'yes' })
+      else say(send, `m${n}`, 'Done.')
+    }
+    const { codexTurn } = turn({ model: 'gpt-6.2-sol', setup, instructions, appTools: [decide] })
+    const result = await codexTurn.run()
+    expect(result.error).toBeNull()
+    expect(offers[0].map((t) => (t.namespace ? `${t.namespace}.${t.name}` : t.name))).toContain('opergent.decide')
+    expect(calls).toEqual([{ choice: 'yes' }])
+    expect(result.text).toBe('Done.')
   })
 
   it('keeps the locked folders from the commands in the sandbox, also in a resumed session', async () => {

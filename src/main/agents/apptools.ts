@@ -262,8 +262,11 @@ export function appToolsFor(target: AppToolTarget): AppTool[] {
   return tools
 }
 
-/** Goes up when the tools change, so that sessions of Codex start again with the new ones. */
-const APP_TOOLS_VERSION = 1
+/** Goes up when the tools change, so that sessions of Codex start again with the new ones. 2: in a namespace of their own. */
+const APP_TOOLS_VERSION = 2
+
+/** No tools, the same in every version: a session without them, such as a black box's, goes on. */
+const NO_TOOLS = '1:'
 
 /**
  * The tools a session of Codex starts with; it keeps them, so a session with
@@ -271,6 +274,7 @@ const APP_TOOLS_VERSION = 1
  * reads your new ones; the app's own count through APP_TOOLS_VERSION.
  */
 export function appToolsFingerprint(tools: AppTool[]): string {
+  if (!tools.length) return NO_TOOLS
   // By code points, as before, so that the fingerprint does not depend on the language of the computer.
   const sorted = [...tools].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   const names = `${APP_TOOLS_VERSION}:${sorted.map((t) => t.name).join(',')}`

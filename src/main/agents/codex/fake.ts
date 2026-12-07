@@ -43,7 +43,7 @@ export interface FakeCodexState {
   /** Whether a session takes the permission profile it is given, as Codex does. */
   takesProfiles: boolean
   /** Sessions Codex knows, with the instructions and tools they started with and what was added later. */
-  threads: Map<string, { base: string | null; developer: string | null; updates: string[]; tools: string[] }>
+  threads: Map<string, { base: string | null; developer: string | null; updates: string[]; tools: { namespace: string | null; name: string }[] }>
   /** Tokens per session, as Codex counts them across turns. */
   usage: Map<string, { input: number; cached: number; output: number; last: Record<string, number> }>
   /** Pause between streamed pieces of text. */
@@ -266,7 +266,12 @@ class FakeProcess {
         return reply({ config: { windows: this.state.sandboxReady ? { sandbox: this.state.sandboxMode } : null }, origins: {}, layers: null })
       case 'thread/start': {
         const id = randomUUID()
-        const tools = Array.isArray(p.dynamicTools) ? (p.dynamicTools as { name?: unknown }[]).map((t) => String(t.name ?? '')) : []
+        // Tools on their own and in namespaces, as Codex takes them.
+        const tools: { namespace: string | null; name: string }[] = []
+        for (const spec of Array.isArray(p.dynamicTools) ? (p.dynamicTools as Json[]) : []) {
+          if (spec.type !== 'namespace') tools.push({ namespace: null, name: String(spec.name ?? '') })
+          else for (const t of (spec.tools as Json[] | undefined) ?? []) tools.push({ namespace: String(spec.name ?? ''), name: String(t.name ?? '') })
+        }
         this.state.threads.set(id, {
           base: typeof p.baseInstructions === 'string' ? p.baseInstructions : null,
           developer: typeof p.developerInstructions === 'string' ? p.developerInstructions : null,
@@ -372,12 +377,12 @@ class FakeProcess {
 
     const callTool = async (use: FakeToolUse): Promise<{ text: string; success: boolean }> => {
       const itemId = `tool_${randomUUID()}`
-      const item = { type: 'dynamicToolCall', id: itemId, namespace: null, tool: use.tool, arguments: use.input, contentItems: null, success: null, durationMs: null }
+      const known = thread.tools.find((t) => t.name === use.tool)
+      const namespace = known?.namespace ?? null
+      const item = { type: 'dynamicToolCall', id: itemId, namespace, tool: use.tool, arguments: use.input, contentItems: null, success: null, durationMs: null }
       this.notify('item/started', { ...at, item: { ...item, status: 'inProgress' } })
       let answer: { contentItems?: { type?: string; text?: string }[]; success?: boolean } | null = null
-      if (thread.tools.includes(use.tool)) {
-        answer = await this.ask('item/tool/call', { ...at, callId: itemId, namespace: null, tool: use.tool, arguments: use.input })
-      }
+      if (known) answer = await this.ask('item/tool/call', { ...at, callId: itemId, namespace, tool: use.tool, arguments: use.input })
       const text = answer ? (answer.contentItems ?? []).map((c) => c.text ?? '').join('\n') : `unsupported call: ${use.tool}`
       const success = answer?.success === true
       this.notify('item/completed', {
@@ -478,7 +483,7 @@ class FakeProcess {
     if (post.includes('what do you get')) {
       const instructions = thread.base !== null ? JSON.stringify(thread.base) : 'Codex and the app'
       const tools = this.shell ? `commands (${this.thread?.sandbox}, ${this.thread?.approvalPolicy})` : 'none'
-      const app = thread.tools.length ? ` App tools: ${thread.tools.join(', ')}.` : ''
+      const app = thread.tools.length ? ` App tools: ${thread.tools.map((t) => t.name).join(', ')}.` : ''
       // Only the headings of the changed parts: the whole text would take long to stream.
       const headings = thread.updates.flatMap((update) => [...update.matchAll(/^## (.+)$/gm)].map((m) => m[1]))
       const updates = thread.updates.length ? ` Updates: ${headings.join(', ')}.` : ''

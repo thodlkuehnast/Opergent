@@ -42,7 +42,9 @@ describe('the tools of the app', () => {
   it('offers writing to the main room only outside of it', () => {
     expect(toolsIn('main').map((t) => t.name)).toEqual(['remember', 'read_memory', 'look_up', 'record_decision'])
     expect(toolsIn('research').map((t) => t.name)).toContain('post_to_main_room')
-    expect(appToolsFingerprint(toolsIn('main'))).toBe('1:look_up,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(toolsIn('main'))).toBe('2:look_up,read_memory,record_decision,remember')
+    // Without tools nothing changes between versions: the session of a black box goes on.
+    expect(appToolsFingerprint([])).toBe('1:')
   })
 
   it('describes the input as JSON Schema for Codex', () => {
@@ -124,7 +126,7 @@ describe('inter-room work', () => {
     expect(toolsIn('research').map((t) => t.name)).not.toContain('post_to_room')
     expect(toolsIn('research', { ...target, rooms: [] }).map((t) => t.name)).not.toContain('post_to_room')
     expect(toolsIn('research', target).map((t) => t.name).at(-1)).toBe('post_to_room')
-    expect(appToolsFingerprint(toolsIn('research', target))).toBe('1:look_up,post_to_main_room,post_to_room,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(toolsIn('research', target))).toBe('2:look_up,post_to_main_room,post_to_room,read_memory,record_decision,remember')
   })
 
   it('finds the room by its name as an AI writes it, and names the rooms when it does not', async () => {
