@@ -325,7 +325,16 @@ export class RoomFlows {
 
   private handover(state: RoomState, from: string, to: string): void {
     // While the answers come in, an AI of the round reads the call in the reaction round anyway.
-    if (state.phase === 'answers' && state.round.includes(to) && !state.skipped.has(to) && !state.failed.has(to)) return
+    // Without a reaction round for it, as in a room with 0 reaction rounds, the call starts it as at any other time.
+    if (
+      state.phase === 'answers' &&
+      state.round.includes(to) &&
+      reactionLimit(state, to) > 0 &&
+      !state.skipped.has(to) &&
+      !state.failed.has(to)
+    ) {
+      return
+    }
     if (state.held.some((h) => h.personaId === to)) return
     if (state.handovers >= MAX_HANDOVERS) {
       if (state.held.length === 0) {
@@ -401,9 +410,9 @@ export class RoomFlows {
    */
   private nextReactionRound(state: RoomState, posted: Set<string>): void {
     const number = state.reactionRound + 1
-    const limit = (id: string) => state.reactions.by[id] ?? state.reactions.all
     const reactors = state.round.filter(
-      (id) => !state.waiting.has(id) && !state.failed.has(id) && limit(id) >= number && [...posted].some((other) => other !== id)
+      (id) =>
+        !state.waiting.has(id) && !state.failed.has(id) && reactionLimit(state, id) >= number && [...posted].some((other) => other !== id)
     )
     if (reactors.length > 0) {
       state.phase = 'reactions'
@@ -475,4 +484,9 @@ export class RoomFlows {
 
 function key(topicId: string, roomId: string): string {
   return `${topicId}/${roomId}`
+}
+
+/** How many reaction rounds an AI of the room takes: its own number, or the one for all. */
+function reactionLimit(state: RoomState, personaId: string): number {
+  return state.reactions.by[personaId] ?? state.reactions.all
 }

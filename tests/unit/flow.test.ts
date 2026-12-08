@@ -150,6 +150,24 @@ describe('course of a room', () => {
     expect(taken()).toEqual([])
   })
 
+  it('hands over with @Name to an AI of the round that gets no reaction round', () => {
+    // A room with 0 reaction rounds: Kim answered first, then Mira calls Kim.
+    flows.userPost('t', 'r', ['mira', 'kim'], '', { all: 0, by: {} })
+    taken()
+    ended('kim', 'post', 1)
+    ended('mira', 'post', 1, 'answer', ['kim'])
+    expect(taken()).toEqual(['kim:handover'])
+    expect(phase()).toBe('idle')
+
+    // Its own number counts too, also while it still answers; the others react as before.
+    flows.userPost('t', 'r', ['mira', 'kim'], '', { all: 1, by: { kim: 0 } })
+    taken()
+    ended('mira', 'post', 2, 'answer', ['kim'])
+    expect(taken()).toEqual(['kim:handover'])
+    ended('kim', 'post', 2)
+    expect(taken()).toEqual(['mira:reaction'])
+  })
+
   it(`asks you after ${MAX_HANDOVERS} handovers and goes on only when you say so`, () => {
     flows.userPost('t', 'r', ['mira'], '')
     taken()
