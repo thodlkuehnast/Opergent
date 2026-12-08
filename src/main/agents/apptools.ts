@@ -1,9 +1,9 @@
 // The tools the app gives the AIs of a room: keep a note in a memory, change
 // or remove a note of its own, read a memory, look up earlier posts of the
-// room, record a decision, write to the main room and, with inter-room work,
-// write to another room and start a round there. Claude Code gets them from
-// an MCP server inside the app, Codex as tools of its session; both end up
-// here. A black box gets none.
+// room or of the other rooms of the topic, record a decision, write to the
+// main room and, with inter-room work, write to another room and start a
+// round there. Claude Code gets them from an MCP server inside the app, Codex
+// as tools of its session; both end up here. A black box gets none.
 
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
@@ -130,13 +130,18 @@ function failure(err: unknown): AppToolResult {
   return { text: err instanceof Error ? err.message : String(err), isError: true }
 }
 
-/** The posts of a look-up, newest first until the budget is used, then shown oldest first. */
-function lookUpText(entries: LogEntry[], total: number, roomName: (id: string) => string | undefined): string {
-  if (total === 0) return 'No posts in this room match.'
+/**
+ * The posts of a look-up, newest first until the budget is used, then shown
+ * oldest first. A post of another room than roomId names it in its header.
+ */
+function lookUpText(entries: LogEntry[], total: number, roomName: (id: string) => string | undefined, roomId: string, where: string): string {
+  if (total === 0) return `No posts in ${where} match.`
   const shown: string[] = []
   let used = 0
   for (let i = entries.length - 1; i >= 0; i--) {
-    const text = formatPost({ ...entries[i], text: shorten(entries[i].text.trim(), POST_CHARS) }, roomName)
+    const entry = entries[i]
+    const inRoom = entry.room === roomId ? undefined : (roomName(entry.room) ?? 'another room')
+    const text = formatPost({ ...entry, text: shorten(entry.text.trim(), POST_CHARS) }, roomName, inRoom)
     if (shown.length && used + text.length > LOOK_UP_CHARS) break
     shown.unshift(text)
     used += text.length + 2
@@ -229,14 +234,27 @@ export function appToolsFor(target: AppToolTarget): AppTool[] {
       'look_up',
       {
         query: field(z.string().max(500).optional(), 'tool.look_up.query'),
+        room: field(z.string().max(200).optional(), 'tool.look_up.room'),
         from: field(z.string().max(40).optional(), 'tool.look_up.from'),
         to: field(z.string().max(40).optional(), 'tool.look_up.to'),
         limit: field(z.number().int().min(1).max(LOOK_UP_MAX).optional(), 'tool.look_up.limit')
       },
-      async (input) => {
-        const result = await store.lookUp(topicId, roomId, persona.id, input, until)
-        const rooms = new Map((await store.listRooms(topicId)).map((r) => [r.id, r.name]))
-        return lookUpText(result.entries, result.total, (id) => rooms.get(id))
+      async ({ room, ...input }) => {
+        const rooms = await store.listRooms(topicId)
+        const names = new Map(rooms.map((r) => [r.id, r.name]))
+        // This room, another room of the topic by its name, or all of them; a room named “all” comes first.
+        const wanted = room?.trim() ?? ''
+        const named = wanted ? roomNamed(rooms, wanted) : undefined
+        const all = !named && wanted.toLowerCase() === 'all'
+        if (wanted && !named && !all) {
+          throw new Error(
+            `This topic has no room named “${wanted}”. Its rooms: ${rooms.map((r) => r.name).join(', ')}. Or give all for every room.`
+          )
+        }
+        const ids = all ? rooms.map((r) => r.id) : [named?.id ?? roomId]
+        const result = await store.lookUp(topicId, roomId, persona.id, input, until, ids)
+        const where = all ? 'the rooms of this topic' : named && named.id !== roomId ? `# ${named.name}` : 'this room'
+        return lookUpText(result.entries, result.total, (id) => names.get(id), roomId, where)
       }
     ),
     tool(
@@ -280,8 +298,11 @@ export function appToolsFor(target: AppToolTarget): AppTool[] {
   return tools
 }
 
-/** Goes up when the tools change, so that sessions of Codex start again with the new ones. 2: in a namespace of their own. */
-const APP_TOOLS_VERSION = 2
+/**
+ * Goes up when the tools change, so that sessions of Codex start again with
+ * the new ones. 2: in a namespace of their own. 3: look_up in other rooms.
+ */
+const APP_TOOLS_VERSION = 3
 
 /** No tools, the same in every version: a session without them, such as a black box's, goes on. */
 const NO_TOOLS = '1:'

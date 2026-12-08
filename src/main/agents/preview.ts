@@ -30,9 +30,11 @@ import {
   leavePrompt,
   roomList as roomListText,
   sceneOf,
+  searchEndPrompt,
   sectionTitle,
   selectPosts,
   sessionEndPrompt,
+  toolsEndPrompt,
   toolUses,
   type TurnOptions
 } from './context'
@@ -127,7 +129,7 @@ export async function previewTexts(store: Store, request: TextPreviewRequest): P
     const kind = request.kind
     if (blackBox) {
       // A black box keeps no notes: it takes no turn at the end of a session or when it leaves.
-      if (kind === 'sessionEnd' || kind === 'leave') return null
+      if (kind === 'sessionEnd' || kind === 'searchEnd' || kind === 'toolsEnd' || kind === 'leave') return null
       const selection = kind === 'newSession' || kind === 'recap' ? start : fresh
       return buildBlackBoxPrompt(selection, others.length > 0 || selection.posts.some((p) => p.author !== USER_AUTHOR))
     }
@@ -154,6 +156,12 @@ export async function previewTexts(store: Store, request: TextPreviewRequest): P
         return buildTurnPrompt(start, true, { ...options, reason: 'post', recap: EXAMPLE_RECAP })
       case 'sessionEnd':
         return sessionEndPrompt(EXAMPLE_PERCENT, texts, scene)
+      case 'searchEnd':
+        // Only a session of Claude Code ends after a turn on the web.
+        return persona.provider === 'anthropic' && persona.mode !== 'api-chat' ? searchEndPrompt(texts, scene) : null
+      case 'toolsEnd':
+        // Only a session of Codex keeps the tools it started with.
+        return persona.provider === 'openai' && persona.mode !== 'api-chat' ? toolsEndPrompt(texts, scene) : null
       case 'leave':
         return leavePrompt('room', texts, scene)
     }

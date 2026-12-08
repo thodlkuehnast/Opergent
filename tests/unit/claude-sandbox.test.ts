@@ -636,7 +636,8 @@ describe('turns in the Claude sandbox', () => {
     await idle()
     expect(await answers()).toEqual(['The command printed hello.', 'The page says: Hello from the page.'])
     expect((await log()).some((e) => e.kind === 'approval')).toBe(false)
-    expect(await notes()).toEqual([])
+    // No line about the sandbox; only the session ends after the web page, as always.
+    expect(await notes()).toEqual(['The session of Mira in this room ends because it used the web. Its next turn starts a new session.'])
   })
 
   it('starts a new session when Claude Code moves between Windows and the sandbox', async () => {

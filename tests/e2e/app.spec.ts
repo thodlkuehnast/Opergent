@@ -1002,6 +1002,10 @@ test('the tools of the AIs: notes, look up, decisions and a post to the main roo
   await send('tell the main room: The research is done.')
   await expect(posts('Done. Posted to the main room.')).toBeVisible()
   await expect(page.locator('.tool-entry', { hasText: 'wrote to the main room' })).toBeVisible()
+  // look_up in another room of the topic names the room of each post it finds
+  await send('look up research is done in room Main room')
+  await expect(posts('in # Main room · from # Research')).toContainText('The research is done.')
+  await expect(live).toHaveCount(0)
   await page.locator('.room-item', { hasText: 'Main room' }).click()
   const fromResearch = posts('The research is done.')
   await expect(fromResearch).toBeVisible()

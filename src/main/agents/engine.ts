@@ -49,6 +49,7 @@ import {
   rulesFromSuggestions,
   usesSubscription,
   withApiKey,
+  withCompactWindow,
   withHourCache,
   type ClaudeSandbox,
   type ClaudeTurnHandlers,
@@ -68,8 +69,10 @@ import {
   leavePrompt,
   readUpTo,
   sceneOf,
+  searchEndPrompt,
   selectPosts,
   sessionEndPrompt,
+  toolsEndPrompt,
   type PostSelection,
   type PromptSection,
   type TurnContext
@@ -100,9 +103,13 @@ export const SESSION_FULL = 0.8
 /**
  * The tools that bring results from the web. Claude Code keeps what they
  * found in its session, and every later request sends it again, so a session
- * of Claude Code ends after a turn that used one of them.
+ * of Claude Code ends after a turn that used one of them, once the AI has
+ * kept its notes.
  */
 const WEB_TOOLS = new Set(['WebSearch', 'WebFetch'])
+
+/** Why a session ends after a turn: its context is this full (a share of the window), or Claude Code searched the web. */
+type SessionEnd = number | 'search'
 
 export interface TurnFinished {
   topicId: string
@@ -848,6 +855,8 @@ export class AgentEngine {
     const sandbox = await this.sandboxFor(run, persona, blackBox)
     const samePlace = persona.provider !== 'anthropic' || apiChat || (saved?.place ?? null) === (sandbox ? 'sandbox' : null)
     const known = saved && sameKind && sameTools && samePlace ? saved : null
+    // A session of Codex that starts again because the tools changed keeps notes first, if it can: with remember among its old tools.
+    const retooled = saved && sameKind && samePlace && !sameTools && hasAppTool(saved.tools, 'remember') ? saved : null
     // A session that ended after a web search does not go on; its record still says what the AI has read.
     const record = known?.ended ? null : known
     const sections = context ? buildPromptSections(context) : null
@@ -888,6 +897,7 @@ export class AgentEngine {
 
     const setup: TurnSetup = { workFolder, sections, appTools, blackBox, sandbox }
     const turn = (text: string, session: SessionRecord | null) => this.send(run, setup, text, session)
+    if (retooled && !blackBox) await this.notesBeforeNewTools(run, retooled, roomDir, route, turn)
     let result = await turn(prompt(selection, resume === null, resume === null ? await recapOf(selection) : null), record)
     // A session that ran on another access, on the plan or on your API key, may not go on there.
     const otherAccess = record !== null && (record.access ?? accessOf(persona.provider, false)) !== route.access
@@ -918,10 +928,10 @@ export class AgentEngine {
     const instructions = sections ? sectionHashes(sections) : undefined
     const kept = apiChat ? { instructions } : persona.provider === 'openai' ? { instructions, tools } : sandbox ? { place: 'sandbox' as const } : undefined
     await this.finish(run, result, roomDir, snapshot, kept)
-    // A session that is nearly full ends here: the AI keeps notes, and its next turn starts a new session.
-    const share = fullShare(result.tokens)
-    if (share !== null && result.sessionId && !result.error && !run.stopped && !this.closed) {
-      await this.endFullSession(run, share, roomDir, blackBox ? null : turn)
+    // A session that is nearly full ends here, and one of Claude Code after a web search: the AI keeps notes, and its next turn starts a new session.
+    const end: SessionEnd | null = run.searched && endsAfterSearch(persona) ? 'search' : fullShare(result.tokens)
+    if (end !== null && result.sessionId && !result.error && !run.stopped && !this.closed) {
+      await this.endSession(run, end, result.sessionId, roomDir, blackBox ? null : turn)
     }
   }
 
@@ -1149,6 +1159,44 @@ export class AgentEngine {
     if (seen) await this.keepContext(run, roomDir, run.live.id, run.live.started, entry?.id ?? null, result)
   }
 
+  /**
+   * A session of Codex keeps the tools it started with, so it starts again
+   * when the tools of the app changed. Before that, the AI keeps what it still
+   * needs in its memory for the topic, in the old session, where remember
+   * still works; then the turn goes on in a new session.
+   */
+  private async notesBeforeNewTools(
+    run: Run,
+    record: SessionRecord,
+    roomDir: string,
+    route: Route,
+    turn: (text: string, session: SessionRecord | null) => Promise<ClaudeTurnResult>
+  ): Promise<void> {
+    const { persona, room, topic, userName } = run.target!
+    // The notes run where the session ran: on the plan or on your API key.
+    if (run.stopped || (record.access ?? accessOf(persona.provider, false)) !== route.access) return
+    const reason = run.live.reason
+    const started = localIso()
+    run.quiet = true
+    run.live.reason = 'session-end'
+    this.setActivity(run, 'Keeping notes for its next session')
+    const result = await turn(toolsEndPrompt(run.texts, sceneOf(persona, room, topic, userName)), record)
+    await run.logChain
+    const tokens = result.tokens ?? undefined
+    const usedBy = this.usedBy(run, tokens)
+    const id = run.sent && result.tokens ? randomUUID() : null
+    const text = `The tools of the app changed, so ${persona.name} starts a new session in this room.`
+    const entry = await this.note(run, text, tokens, usedBy, id ?? undefined)
+    if (id) await this.keepContext(run, roomDir, id, started, entry?.id ?? null, result)
+    // The old session is over, also when the turn in the new one fails: no second round of notes.
+    await saveSession(roomDir, persona.id, null)
+    // The turn itself goes on in the new session.
+    run.quiet = false
+    run.live.reason = reason
+    this.restart(run)
+    this.setActivity(run, 'Starting…')
+  }
+
   /** The archivist's recap for a new session, when the room has posts before the ones it gets in full. */
   private async recap(run: Run, selection: PostSelection): Promise<string | null> {
     const first = selection.posts[0]
@@ -1165,24 +1213,27 @@ export class AgentEngine {
   }
 
   /**
-   * Ends a session whose context is nearly full. The AI keeps what it still
-   * needs in its memory for the topic, in the same session; then the session
-   * is dropped, and the archivist brings the recap of the room up to date for
-   * the next one. The course of the room goes on meanwhile: a new turn of this
-   * AI waits for the notes.
+   * Ends a session after a turn: one whose context is nearly full, or one of
+   * Claude Code after a web search, so that what it found is not sent again
+   * with every request. The AI keeps what it still needs in its memory for
+   * the topic, in the same session; then the session ends, and the archivist
+   * brings the recap of the room up to date for the next one. The course of
+   * the room goes on meanwhile: a new turn of this AI waits for the notes.
+   * After a web search the record stays, ended, with what the AI has read.
    */
-  private async endFullSession(
+  private async endSession(
     run: Run,
-    share: number,
+    end: SessionEnd,
+    sessionId: string,
     roomDir: string,
     turn: ((text: string, session: SessionRecord | null) => Promise<ClaudeTurnResult>) | null
   ): Promise<void> {
     const { persona } = run.target!
     const record = await readSession(roomDir, persona.id)
-    // A session that ended after a web search is over already, without notes.
-    if (!record || record.ended) return
+    // Only the session of this turn: none is kept when the persona left the room meanwhile.
+    if (!record || record.session !== sessionId) return
     this.report(run)
-    const percent = Math.floor(share * 100)
+    const percent = end === 'search' ? 0 : Math.floor(end * 100)
     let tokens: TokenCounts | undefined
     let usedBy: UsedBy | undefined
     let notes: { id: string; started: string; result: ClaudeTurnResult } | null = null
@@ -1196,14 +1247,19 @@ export class AgentEngine {
       run.live.reason = 'session-end'
       this.setActivity(run, 'Keeping notes for its next session')
       const { room, topic, userName } = run.target!
-      const result = await turn(sessionEndPrompt(percent, run.texts, sceneOf(persona, room, topic, userName)), record)
+      const scene = sceneOf(persona, room, topic, userName)
+      const result = await turn(end === 'search' ? searchEndPrompt(run.texts, scene) : sessionEndPrompt(percent, run.texts, scene), record)
       await run.logChain
       tokens = result.tokens ?? undefined
       usedBy = this.usedBy(run, tokens)
       if (run.sent && result.tokens) notes = { id: randomUUID(), started, result }
     }
-    await saveSession(roomDir, persona.id, null)
-    const text = `The session of ${persona.name} in this room was ${percent} % full. Its next turn starts a new session.`
+    // After a web search the record stays, ended: a turn for posts the AI has read already still does not run.
+    if (end !== 'search') await saveSession(roomDir, persona.id, null)
+    const text =
+      end === 'search'
+        ? `The session of ${persona.name} in this room ends because it used the web. Its next turn starts a new session.`
+        : `The session of ${persona.name} in this room was ${percent} % full. Its next turn starts a new session.`
     const entry = await this.note(run, text, tokens, usedBy, notes?.id)
     if (notes) await this.keepContext(run, roomDir, notes.id, notes.started, entry?.id ?? null, notes.result)
     if (!turn) return
@@ -1260,8 +1316,9 @@ export class AgentEngine {
         systemPrompt: params.systemPrompt,
         prompt: params.prompt,
         resume: params.resume,
-        // On your API key, Claude Code bills the key instead of the subscription. The cache lasts an hour either way.
-        env: withHourCache(run.route?.apiKey ? withApiKey(this.deps.env(), run.route.apiKey) : this.deps.env()),
+        // On your API key, Claude Code bills the key instead of the subscription. The cache lasts an hour either way,
+        // and the session is condensed at about 400,000 tokens.
+        env: withCompactWindow(withHourCache(run.route?.apiKey ? withApiKey(this.deps.env(), run.route.apiKey) : this.deps.env())),
         locked: (tool, input, extra) => lockedReason(params.workFolder, tool, input, this.locksFor(persona), extra),
         sandbox
       },
@@ -1497,6 +1554,9 @@ export class AgentEngine {
       limitsStale: () => this.limitsStale('anthropic'),
       onActivity: (text) => {
         if (run.approvals.size === 0 || run.stopped) this.setActivity(run, text)
+      },
+      onCompacted: (before, after) => {
+        this.log(run, { kind: 'system', author: APP_AUTHOR, authorName: APP_NAME, text: compactedText(run.live.personaName, before, after) })
       },
       askPermission: (ask) => this.permission(run, ask)
     }
@@ -1985,7 +2045,7 @@ export class AgentEngine {
       if (kept?.tools) record.tools = kept.tools
       if (kept?.place) record.place = kept.place
       // After a web search the session of Claude Code ends, so what the AI found is not sent again with every request.
-      if (run.searched && persona.provider === 'anthropic' && persona.mode !== 'api-chat') record.ended = true
+      if (run.searched && endsAfterSearch(persona)) record.ended = true
       await saveSession(roomDir, persona.id, record)
     }
     this.deps.onFinished?.({
@@ -2231,6 +2291,23 @@ export class AgentEngine {
 }
 
 // ------------------------------------------------------------ helpers
+
+/** Whether a session with this fingerprint of the tools of the app had the tool, e.g. "3:look_up,remember" and remember. */
+function hasAppTool(fingerprint: string | undefined, name: string): boolean {
+  return (fingerprint?.split(':')[1] ?? '').split(',').includes(name)
+}
+
+/** Claude Code keeps what a web search or a web page brought in its session; Codex and API chat do not. */
+function endsAfterSearch(persona: Persona): boolean {
+  return persona.provider === 'anthropic' && persona.mode !== 'api-chat'
+}
+
+/** The line of the app when Claude Code condensed the session of a persona. */
+export function compactedText(name: string, before: number, after: number | null): string {
+  const size = (n: number) => n.toLocaleString('en-US')
+  const span = after === null ? `at ${size(before)} tokens` : `from ${size(before)} to ${size(after)} tokens`
+  return `Claude Code condensed the session of ${name} in this room ${span}. It goes on in the same session with a summary.`
+}
 
 /** The share of the context window a turn left filled, when the session is full enough to end; else null. */
 export function fullShare(tokens: TokenCounts | null): number | null {

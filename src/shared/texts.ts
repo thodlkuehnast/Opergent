@@ -256,13 +256,17 @@ export const TEXTS = {
 
   'tool.look_up': tool(
     'Description',
-    'Look up earlier posts in the log of this room, also ones that are no longer in your session. Finds the posts that contain all the given words, in the text, the author or the keywords, within the given time, and gives the newest of them, oldest first.'
+    'Look up earlier posts in the log of this room, also ones that are no longer in your session, or in other rooms of the topic. Finds the posts that contain all the given words, in the text, the author or the keywords, within the given time, and gives the newest of them, oldest first.'
   ),
   'tool.look_up.query': tool('Field query', 'Words to look for; a post must contain all of them. Leave out to get the posts of a time.'),
+  'tool.look_up.room': tool(
+    'Field room',
+    'Another room of the topic to look in, by its name, or all for every room of the topic. Leave out for this room.'
+  ),
   'tool.look_up.from': tool('Field from', 'Earliest day or time in local time, such as 2026-11-30 or 2026-11-30 14:00.'),
   'tool.look_up.to': tool('Field to', 'Latest day or time, included.'),
   'tool.look_up.limit': tool('Field limit', 'How many posts at most; {default} when left out.', ['default']),
-  'use.look_up': tool('In How this room works', 'look_up finds earlier posts of this room'),
+  'use.look_up': tool('In How this room works', 'look_up finds earlier posts of this room and of the other rooms of the topic'),
 
   'tool.record_decision': tool(
     'Description',
@@ -290,7 +294,17 @@ export const TEXTS = {
   'sessionEnd.now': def(
     'The session ends',
     'Your session in this room ends now: its context is {percent} % full. Your next turn here starts a new session, with your instructions and memories as always, a recap of the earlier posts of the room and the latest posts in full.',
-    { placeholders: [...SCENE, 'percent'] }
+    { when: 'when the context of the session is nearly full', placeholders: [...SCENE, 'percent'] }
+  ),
+  'sessionEnd.search': def(
+    'After the web',
+    'Your session in this room ends now: you searched the web or opened a web page, and what you found would otherwise be sent again with every request. Your next turn here starts a new session, with your instructions and memories as always, a recap of the earlier posts of the room and the latest posts in full.',
+    { when: 'with Claude Code, after a turn in which the persona searched the web or opened a web page' }
+  ),
+  'sessionEnd.tools': def(
+    'New tools',
+    'Your session in this room ends now: the tools of the app changed, and your session keeps the tools it started with. A new session takes over right after this, with your instructions and memories as always, a recap of the earlier posts of the room and the latest posts in full.',
+    { when: 'with Codex, before a turn whose tools of the app changed since the session started' }
   ),
   'sessionEnd.notes': def(
     'Notes',
@@ -462,7 +476,15 @@ export const TEXT_WINDOWS: TextWindow[] = [
     'use.change_note'
   ]),
   toolWindow('read_memory', ['tool.read_memory', 'tool.read_memory.file', 'use.read_memory']),
-  toolWindow('look_up', ['tool.look_up', 'tool.look_up.query', 'tool.look_up.from', 'tool.look_up.to', 'tool.look_up.limit', 'use.look_up']),
+  toolWindow('look_up', [
+    'tool.look_up',
+    'tool.look_up.query',
+    'tool.look_up.room',
+    'tool.look_up.from',
+    'tool.look_up.to',
+    'tool.look_up.limit',
+    'use.look_up'
+  ]),
   toolWindow('record_decision', ['tool.record_decision', 'tool.record_decision.text', 'use.record_decision']),
   toolWindow('post_to_main_room', ['tool.post_to_main_room', 'tool.post_to_main_room.text', 'use.post_to_main_room'], {
     where: 'Tool of the app · every turn in rooms other than the main room'
@@ -474,8 +496,8 @@ export const TEXT_WINDOWS: TextWindow[] = [
     id: 'sessionEnd',
     group: 'special',
     title: 'Session end',
-    where: 'Message of a turn of its own, when the context of a session is nearly full',
-    keys: ['sessionEnd.now', 'sessionEnd.notes']
+    where: 'Message of a turn of its own, when the context of a session is nearly full, with Claude Code after a turn on the web, or with Codex when the tools of the app changed',
+    keys: ['sessionEnd.now', 'sessionEnd.search', 'sessionEnd.tools', 'sessionEnd.notes']
   },
   {
     id: 'leave',
@@ -646,6 +668,8 @@ export const TURN_KINDS = [
   { id: 'newSession', label: 'Start of a session' },
   { id: 'recap', label: 'Start with recap' },
   { id: 'sessionEnd', label: 'Session end' },
+  { id: 'searchEnd', label: 'Session end after the web' },
+  { id: 'toolsEnd', label: 'Session end with new tools' },
   { id: 'leave', label: 'Leaving' }
 ] as const
 

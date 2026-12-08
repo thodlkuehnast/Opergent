@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Archivist, RECAP_TOKENS } from '../../src/main/agents/archivist'
-import { buildTurnPrompt, sessionEndPrompt } from '../../src/main/agents/context'
+import { buildTurnPrompt, searchEndPrompt, sessionEndPrompt } from '../../src/main/agents/context'
 import { AgentEngine, fullShare } from '../../src/main/agents/engine'
 import { createFakeCodex, fakeCodexState } from '../../src/main/agents/codex/fake'
 import { createFakeQuery } from '../../src/main/agents/fake'
@@ -16,7 +16,8 @@ import type { LogEntry } from '../../src/shared/types'
 
 // A session that is nearly full ends with notes of the AI, and a new session
 // gets the latest posts in full and the archivist's recap of the earlier ones.
-// A session of Claude Code also ends after a turn with a web search.
+// A session of Claude Code also ends after a turn with a web search, with
+// notes as well, and goes on when Claude Code condenses it.
 
 let base: string
 let store: Store
@@ -171,19 +172,26 @@ describe('a session after a web search', () => {
     await idle()
   }
 
-  it('ends after a turn of Claude Code with a web page, and the next turn starts a new session with the latest posts', async () => {
+  it('ends after a turn of Claude Code with a web page, with notes, and the next turn starts a new session with the latest posts', async () => {
     await post('Hello Mira!')
     await idle()
     const first = (await readSession(roomDir(), 'mira'))!
     await post('Please open the page https://example.com/docs')
     await decideCard('allow')
     expect((await answers('mira')).at(-1)?.text).toBe('The page says: Hello from the page.')
-    // The record still says what Mira has read, but the session does not go on: no notes, and no line of the app.
+    // In the same session Mira keeps notes for the topic first; the line of the app carries their tokens.
     const entries = await log()
+    const note = entries.find((e) => e.kind === 'memory' && e.author === 'mira')
+    expect(note?.memory).toEqual({ action: 'note', target: 'topic' })
+    const end = entries.find((e) => e.kind === 'system' && e.text.startsWith('The session of Mira'))
+    expect(end?.text).toBe('The session of Mira in this room ends because it used the web. Its next turn starts a new session.')
+    expect(end?.tokens?.input).toBeGreaterThan(0)
+    expect(entries.indexOf(note!)).toBeLessThan(entries.indexOf(end!))
+    const notes = await store.turnContext(topicId, 'main', end!.turn!)
+    expect(notes).toMatchObject({ reason: 'session-end', resumed: true, prompt: searchEndPrompt() })
+    // The record still says what Mira has read, but the session does not go on.
     const ended = await readSession(roomDir(), 'mira')
     expect(ended).toMatchObject({ session: first.session, ended: true, lastSeen: entries.find((e) => e.text.startsWith('Please open'))?.id })
-    expect(entries.some((e) => e.kind === 'memory')).toBe(false)
-    expect(entries.some((e) => e.kind === 'system' && e.text.includes('new session'))).toBe(false)
 
     await post('And what does it mean for us?')
     await idle()
@@ -201,6 +209,7 @@ describe('a session after a web search', () => {
     await post('Please search the web for opening hours')
     await decideCard('allow')
     expect((await log()).some((e) => e.kind === 'tool' && e.text === 'Searched the web for “opening hours”.')).toBe(true)
+    expect((await log()).filter((e) => e.kind === 'memory' && e.author === 'mira')).toHaveLength(1)
     const ended = await readSession(roomDir(), 'mira')
     expect(ended?.ended).toBe(true)
     // A turn for posts Mira has read already ends at once, as in a session that goes on.
@@ -242,6 +251,43 @@ describe('a session after a web search', () => {
     await post('@Nova and now?')
     await idle()
     expect((await store.turnContext(topicId, 'main', (await answers('nova')).at(-1)!.turn!)).resumed).toBe(true)
+  })
+})
+
+describe('a session that Claude Code condenses', () => {
+  it('goes on in the same session, and the chat shows how far Claude Code condensed it', async () => {
+    // What the window shows while the turn runs.
+    const activities: string[] = []
+    engine.shutdown()
+    const query = createFakeQuery({ delayMs: 1 })
+    engine = new AgentEngine({
+      store,
+      loadQuery: async () => query,
+      env: () => ({}),
+      onEvent: (event) => {
+        if (event.type === 'turn') activities.push(event.turn.activity)
+      },
+      onStatus: () => undefined,
+      recap: (t, r, before) => archivist.recap(t, r, before)
+    })
+    await post('Hello Mira!')
+    await idle()
+    const first = (await readSession(roomDir(), 'mira'))!
+    await post('Please condense the session.')
+    await idle()
+    const entries = await log()
+    const line = entries.find((e) => e.kind === 'system' && e.text.startsWith('Claude Code condensed'))
+    expect(line?.text).toBe('Claude Code condensed the session of Mira in this room from 371,452 to 23,118 tokens. It goes on in the same session with a summary.')
+    // The line comes before the answer of the turn, and nothing else ends: no notes, the same session.
+    const answer = entries.filter((e) => e.kind === 'message' && e.author === 'mira').at(-1)!
+    expect(entries.indexOf(line!)).toBeLessThan(entries.indexOf(answer))
+    expect(entries.some((e) => e.kind === 'memory')).toBe(false)
+    const now = await readSession(roomDir(), 'mira')
+    expect(now?.session).toBe(first.session)
+    expect(now?.ended).toBeUndefined()
+    const condensing = activities.indexOf('Condensing its session…')
+    expect(condensing).toBeGreaterThan(0)
+    expect(activities[condensing + 1]).toBe('Thinking…')
   })
 })
 

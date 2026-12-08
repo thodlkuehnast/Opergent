@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { claudeEnv, limitsFromEvent, limitsFromUsage, tokensOf, usesSubscription, withHourCache } from '../../src/main/agents/claude'
+import { claudeEnv, limitsFromEvent, limitsFromUsage, tokensOf, usesSubscription, withCompactWindow, withHourCache } from '../../src/main/agents/claude'
 import {
   AgentEngine,
   type ApprovalWaiting,
@@ -551,9 +551,11 @@ describe('helpers', () => {
     expect(env.OPERGENT_BASE).toBeUndefined()
     expect(env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC).toBe('1')
     expect(env.DISABLE_FEEDBACK_COMMAND).toBe('1')
-    // The archivist and the supervisor start without a session: their cache stays at five minutes.
+    // The archivist and the supervisor start without a session: their cache stays at five minutes, and nothing is condensed.
     expect(env.CLAUDE_CODE_PROMPT_CACHE_TTL).toBeUndefined()
     expect(withHourCache(env).CLAUDE_CODE_PROMPT_CACHE_TTL).toBe('1h')
+    expect(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBeUndefined()
+    expect(withCompactWindow(env).CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('400000')
   })
 
   it('keeps the secrets of other programs from Claude Code, but not its own sign-in token', () => {

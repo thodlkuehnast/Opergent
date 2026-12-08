@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createFakeCodex, fakeCodexState, type FakeCodexState } from '../../src/main/agents/codex/fake'
+import { toolsEndPrompt } from '../../src/main/agents/context'
 import { AgentEngine, type CodexDeps } from '../../src/main/agents/engine'
 import { createFakeQuery } from '../../src/main/agents/fake'
 import { readSession, saveSession } from '../../src/main/store/sessions'
@@ -357,7 +358,7 @@ describe('tools of the app through Codex', () => {
     expect(note).toMatchObject({ author: 'nova', memory: { action: 'note', target: 'personal' } })
     const room = store.roomFolder(topicId, 'main')
     const record = await readSession(room, 'nova')
-    expect(record?.tools).toBe('2:change_note,look_up,read_memory,record_decision,remember')
+    expect(record?.tools).toBe('3:change_note,look_up,read_memory,record_decision,remember')
     // In the app's own namespace, which Codex offers the model as calls of their own.
     expect(codex.threads.get(record!.session)?.tools).toEqual(
       ['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'].map((name) => ({ namespace: 'opergent', name }))
@@ -369,6 +370,34 @@ describe('tools of the app through Codex', () => {
     const next = await readSession(room, 'nova')
     expect(next?.session).not.toBe(record?.session)
     expect(next?.tools).toBe(record?.tools)
+    // Without remember among its old tools it could keep no notes: it starts again without a line.
+    expect((await log()).some((e) => e.kind === 'system' && e.text.includes('tools of the app changed'))).toBe(false)
+  })
+
+  it('keeps notes in the old session before it starts again with new tools', async () => {
+    await setUp()
+    await post('Hello.')
+    await idle()
+    const room = store.roomFolder(topicId, 'main')
+    const old = (await readSession(room, 'nova'))!
+    // The tools of an earlier version of the app, remember among them.
+    await saveSession(room, 'nova', { ...old, tools: '2:change_note,look_up,read_memory,record_decision,remember' })
+    await post('Hello again.')
+    await idle()
+    const entries = await log()
+    const note = entries.find((e) => e.kind === 'memory' && e.author === 'nova')
+    expect(note).toMatchObject({ memory: { action: 'note', target: 'topic' } })
+    const line = entries.find((e) => e.kind === 'system' && e.text.includes('tools of the app changed'))
+    expect(line?.text).toBe('The tools of the app changed, so Nova starts a new session in this room.')
+    expect(line?.tokens?.input).toBeGreaterThan(0)
+    // The notes come in the old session, then the answer in a new one with the tools of now.
+    expect(await store.turnContext(topicId, 'main', line!.turn!)).toMatchObject({ reason: 'session-end', resumed: true, prompt: toolsEndPrompt() })
+    const answer = entries.filter((e) => e.kind === 'message' && e.author === 'nova').at(-1)!
+    expect(entries.indexOf(note!)).toBeLessThan(entries.indexOf(answer))
+    expect(answer.text).toBe('Hello, this is Nova. I read your post.')
+    const next = await readSession(room, 'nova')
+    expect(next?.session).not.toBe(old.session)
+    expect(next?.tools).toBe(old.tools)
   })
 
   it('gives a black box no tools of the app', async () => {
