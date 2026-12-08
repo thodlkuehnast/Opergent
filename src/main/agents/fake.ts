@@ -3,6 +3,7 @@
 // and reacts to words in the newest post:
 //   "run a command"  runs `echo hello` and asks for approval first
 //   "run two commands" does that twice
+//   "run the script <path>" runs `python <path>` and asks for approval first
 //   "delete the file" runs `rm notes.txt`, which asks also in the sandbox
 //   "fetch a page with curl" runs `curl`; in the sandbox it asks to reach example.com unless the topic allows it
 //   "read the file <path>" reads a file with Read, as the hooks of the app and the approval allow
@@ -51,9 +52,11 @@
 // "undo <key>", "shorten decision <n> of <key>", "clear <key>" and
 // "take your time".
 // As the supervisor it sends a command that deletes to you and allows the
-// rest; when your latest post says "the supervisor is slow" it waits until
-// it is stopped, with "the supervisor fails" it gives no decision, and with
-// "the supervisor forgets the sentence" its decision has no sentence.
+// rest; a script the command starts, it judges by the text the app adds: one
+// that deletes, or one the app could not read, goes to you. When your latest
+// post says "the supervisor is slow" it waits until it is stopped, with "the
+// supervisor fails" it gives no decision, and with "the supervisor forgets the
+// sentence" its decision has no sentence.
 
 import { randomUUID } from 'node:crypto'
 import type {
@@ -160,7 +163,11 @@ export const FAKE_ARCHIVIST = 'You are the archivist of Opergent'
 /** The start of the supervisor's instructions, as the stand-in knows it. */
 export const FAKE_SUPERVISOR = 'You are the supervisor of Opergent'
 
-/** The supervisor's decision as the stand-in makes it: a command that deletes goes to you, the rest is allowed. */
+/**
+ * The supervisor's decision as the stand-in makes it: a command that deletes
+ * goes to you, and so does a script that deletes or that the app could not
+ * read; the rest is allowed.
+ */
 export function fakeSupervisorUse(prompt: string): FakeToolUse {
   const name = /^Name: (.+)$/m.exec(tagged(prompt, 'ai'))?.[1] ?? 'The AI'
   const action = tagged(prompt, 'action')
@@ -168,6 +175,16 @@ export function fakeSupervisorUse(prompt: string): FakeToolUse {
   const detail = action.split('\nDetail:\n')[1]?.trim() ?? ''
   const deletes = /^rm (\S+)/.exec(detail)
   if (deletes) return { tool: 'decide', input: { allow: false, sentence: `${name} wants to delete the file ${deletes[1]} in the work folder.` } }
+  const script = tagged(prompt, 'script')
+  if (script) {
+    const file = /^Path: (.+)$/m.exec(script)?.[1] ?? 'a script'
+    if (/^Not read: /m.test(script)) {
+      return { tool: 'decide', input: { allow: false, sentence: `${name} wants to run ${file}, which the app could not read.` } }
+    }
+    const removes = /\b(rm|rmtree|remove|unlink|Remove-Item)\b/.test(script.split('\n').slice(2).join('\n'))
+    const sentence = `${name} wants to run the script ${file}, which ${removes ? 'deletes files' : 'deletes nothing'}.`
+    return { tool: 'decide', input: { allow: !removes, sentence } }
+  }
   const sentence = detail.startsWith('echo ') ? `${name} wants to print a greeting.` : `${name} wants to ${what}.`
   return { tool: 'decide', input: { allow: true, sentence } }
 }
@@ -613,18 +630,21 @@ export function createFakeQuery(config: FakeOptions = {}): QueryFn {
       }
       // Commands: “run a command”, and in the sandbox one that deletes and one that goes to the network.
       const commands = post.includes('run two commands') ? 2 : post.includes('run a command') ? 1 : 0
+      const script = /\brun the script (\S+?)\.?(?:\s|$)/i.exec(original)?.[1]
       const shell = commands
         ? { input: { command: 'echo hello', description: 'Print hello' }, output: 'hello', done: 'The command printed hello.', host: '' }
-        : post.includes('delete the file')
-          ? { input: { command: 'rm notes.txt', description: 'Delete notes.txt' }, output: '', done: 'The file is gone.', host: '' }
-          : post.includes('fetch a page with curl')
-            ? {
-                input: { command: 'curl -s https://example.com', description: 'Fetch example.com' },
-                output: '<title>Example Domain</title>',
-                done: 'The page says Example Domain.',
-                host: 'example.com'
-              }
-            : null
+        : script
+          ? { input: { command: `python ${script}`, description: 'Run the script' }, output: 'done', done: 'The script ran.', host: '' }
+          : post.includes('delete the file')
+            ? { input: { command: 'rm notes.txt', description: 'Delete notes.txt' }, output: '', done: 'The file is gone.', host: '' }
+            : post.includes('fetch a page with curl')
+              ? {
+                  input: { command: 'curl -s https://example.com', description: 'Fetch example.com' },
+                  output: '<title>Example Domain</title>',
+                  done: 'The page says Example Domain.',
+                  host: 'example.com'
+                }
+              : null
       if (shell) {
         const { input } = shell
         yield usage({ input: 500, cacheRead: 3000, cacheWrite: 100 })
