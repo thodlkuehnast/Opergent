@@ -10,7 +10,7 @@ import { RoomDialog } from '../components/RoomDialog'
 import { TextEditor } from '../components/TextEditor'
 import { TopicDialog } from '../components/TopicDialog'
 import { TopicIcon } from '../components/TopicIcon'
-import { loadPaneLayout, PANE_MIN, savePaneLayout, type PaneId, type PaneLayout } from '../layout'
+import { loadPaneLayout, maxPaneWidth, PANE_MIN, paneColumns, resizeTarget, savePaneLayout, toggleCollapsed, type PaneId, type PaneLayout } from '../layout'
 import { SplitLine, useStoredSize } from '../split'
 import { useUnsaved } from '../unsaved'
 
@@ -346,35 +346,39 @@ export function WorkspaceView({ topicId, roomRequest, personas, baseFolder, onTo
 
   // ------------------------------------------------------------ moving and sizing the windows
 
-  /** Drags the line between two windows: the window that is not the chat changes its width. */
+  /**
+   * Drags the line between two windows: the nearest open window on the side
+   * away from the chat changes its width, so that the line follows the mouse.
+   * While the chat is collapsed, the work folder or the rooms take its place.
+   */
   const startResize = (index: number) => (event: ReactPointerEvent<HTMLDivElement>) => {
-    const left = layout.order[index - 1]
-    const right = layout.order[index]
-    const pane = left !== 'chat' ? left : right
-    if (pane === 'chat') return
-    const sign = left !== 'chat' ? 1 : -1
+    const target = resizeTarget(layout, index)
+    if (!target) return
+    const { pane, sign } = target
     const startX = event.clientX
     const startWidth = layout.widths[pane]
-    const other = pane === 'rooms' ? 'files' : 'rooms'
-    const total = grid.current?.clientWidth ?? window.innerWidth
-    const max = Math.max(PANE_MIN[pane], total - layout.widths[other] - PANE_MIN.chat - 2 * DIVIDER)
-    const target = event.currentTarget
-    target.setPointerCapture(event.pointerId)
-    target.classList.add('active')
+    const max = maxPaneWidth(layout, pane, grid.current?.clientWidth ?? window.innerWidth, DIVIDER)
+    const line = event.currentTarget
+    line.setPointerCapture(event.pointerId)
+    line.classList.add('active')
     const onMove = (e: PointerEvent) => {
       const width = Math.round(Math.min(max, Math.max(PANE_MIN[pane], startWidth + sign * (e.clientX - startX))))
       setLayout((current) => ({ ...current, widths: { ...current.widths, [pane]: width } }))
     }
     const onUp = () => {
-      target.classList.remove('active')
-      target.removeEventListener('pointermove', onMove)
-      target.removeEventListener('pointerup', onUp)
-      target.removeEventListener('pointercancel', onUp)
+      line.classList.remove('active')
+      line.removeEventListener('pointermove', onMove)
+      line.removeEventListener('pointerup', onUp)
+      line.removeEventListener('pointercancel', onUp)
     }
-    target.addEventListener('pointermove', onMove)
-    target.addEventListener('pointerup', onUp)
-    target.addEventListener('pointercancel', onUp)
+    line.addEventListener('pointermove', onMove)
+    line.addEventListener('pointerup', onUp)
+    line.addEventListener('pointercancel', onUp)
   }
+
+  /** Collapses a window to a narrow bar, or opens it again as it was. */
+  const toggle = (pane: PaneId) =>
+    setLayout((current) => toggleCollapsed(current, pane, grid.current?.clientWidth ?? window.innerWidth, DIVIDER))
 
   /** Drops a window on another one: the two swap places. */
   const drop = (target: PaneId) => {
@@ -411,9 +415,44 @@ export function WorkspaceView({ topicId, roomRequest, personas, baseFolder, onTo
     </span>
   )
 
-  const columns = layout.order
-    .map((pane) => (pane === 'chat' ? `minmax(${PANE_MIN.chat}px, 1fr)` : `${layout.widths[pane]}px`))
-    .join(` ${DIVIDER}px `)
+  // The last open window cannot be collapsed.
+  const lastOpen = layout.collapsed.length === layout.order.length - 1
+
+  /** At the start of the head of a window: ⠿ to move it, – to collapse it. */
+  const controls = (pane: PaneId): ReactNode => (
+    <>
+      {grip(pane)}
+      <button
+        className="btn small icon"
+        title={lastOpen ? 'One window stays open' : `Collapse the window “${PANE_NAMES[pane]}” to a narrow bar`}
+        aria-label={`Collapse ${PANE_NAMES[pane]}`}
+        data-testid={`collapse-${pane}`}
+        disabled={lastOpen}
+        onClick={() => toggle(pane)}
+      >
+        –
+      </button>
+    </>
+  )
+
+  /** A collapsed window: a narrow bar with its name, which opens it again; ⠿ still moves it. */
+  const bar = (pane: PaneId): ReactNode => (
+    <div className="pane-bar">
+      {grip(pane)}
+      <button
+        className="pane-expand"
+        title={`Open the window “${PANE_NAMES[pane]}” again`}
+        aria-label={`Expand ${PANE_NAMES[pane]}`}
+        data-testid={`expand-${pane}`}
+        onClick={() => toggle(pane)}
+      >
+        <span aria-hidden="true">+</span>
+        <span className="pane-bar-name">{PANE_NAMES[pane]}</span>
+      </button>
+    </div>
+  )
+
+  const columns = paneColumns(layout, DIVIDER)
 
   const renderPane = (pane: PaneId): ReactNode => {
     switch (pane) {
@@ -438,7 +477,7 @@ export function WorkspaceView({ topicId, roomRequest, personas, baseFolder, onTo
               </button>
             </div>
             <div className="column-head">
-              {grip('rooms')}
+              {controls('rooms')}
               <h2>Rooms</h2>
               <button className="btn small icon" title="New room" aria-label="New room" onClick={() => setDialog({ kind: 'room' })}>
                 +
@@ -491,7 +530,7 @@ export function WorkspaceView({ topicId, roomRequest, personas, baseFolder, onTo
           </>
         )
       case 'files':
-        return <Explorer topic={topic} room={room} grip={grip('files')} />
+        return <Explorer topic={topic} room={room} controls={controls('files')} />
       case 'chat':
         return room ? (
           <Chat
@@ -499,7 +538,7 @@ export function WorkspaceView({ topicId, roomRequest, personas, baseFolder, onTo
             room={room}
             rooms={rooms}
             personas={personas}
-            grip={grip('chat')}
+            controls={controls('chat')}
             onEditRoom={() => setDialog({ kind: 'room', room })}
             onRoomChanged={() => void reload()}
           />
@@ -509,36 +548,42 @@ export function WorkspaceView({ topicId, roomRequest, personas, baseFolder, onTo
 
   return (
     <div className="workspace" ref={grid} style={{ gridTemplateColumns: columns }}>
-      {layout.order.map((pane, index) => (
-        <Fragment key={pane}>
-          {index > 0 && (
+      {layout.order.map((pane, index) => {
+        const collapsed = layout.collapsed.includes(pane)
+        // A line next to collapsed windows only may have nothing to resize.
+        const sizing = index > 0 && resizeTarget(layout, index) !== null
+        return (
+          <Fragment key={pane}>
+            {index > 0 && (
+              <div
+                className={`divider ${sizing ? '' : 'fixed'}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={sizing ? 'Drag to change the width' : undefined}
+                data-testid={`divider-${index}`}
+                onPointerDown={sizing ? startResize(index) : undefined}
+              />
+            )}
             <div
-              className="divider"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Drag to change the width"
-              data-testid={`divider-${index}`}
-              onPointerDown={startResize(index)}
-            />
-          )}
-          <div
-            className={`column ${pane === 'rooms' ? 'rooms' : ''} ${dropTarget === pane ? 'drop-target' : ''}`}
-            data-pane={pane}
-            onDragOver={(e) => {
-              if (!dragging || dragging === pane) return
-              e.preventDefault()
-              setDropTarget(pane)
-            }}
-            onDragLeave={() => setDropTarget((current) => (current === pane ? null : current))}
-            onDrop={(e) => {
-              e.preventDefault()
-              drop(pane)
-            }}
-          >
-            {renderPane(pane)}
-          </div>
-        </Fragment>
-      ))}
+              className={`column ${pane === 'rooms' ? 'rooms' : ''} ${collapsed ? 'collapsed' : ''} ${dropTarget === pane ? 'drop-target' : ''}`}
+              data-pane={pane}
+              onDragOver={(e) => {
+                if (!dragging || dragging === pane) return
+                e.preventDefault()
+                setDropTarget(pane)
+              }}
+              onDragLeave={() => setDropTarget((current) => (current === pane ? null : current))}
+              onDrop={(e) => {
+                e.preventDefault()
+                drop(pane)
+              }}
+            >
+              {collapsed && bar(pane)}
+              {renderPane(pane)}
+            </div>
+          </Fragment>
+        )
+      })}
       {dialog.kind === 'delete' && (
         <DeleteDialog
           title={`Delete topic “${topic.title}”?`}

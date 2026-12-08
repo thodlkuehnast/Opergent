@@ -47,8 +47,8 @@ interface Props {
   onEditRoom(): void
   /** The room was saved here, such as its reaction rounds: the workspace reads it again. */
   onRoomChanged(): void
-  /** Handle to move the window, from the workspace. */
-  grip?: ReactNode
+  /** ⠿ to move the window and – to collapse it, from the workspace. */
+  controls?: ReactNode
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -626,7 +626,7 @@ function LiveBubble({ turn, color, provider }: { turn: LiveTurn; color: string; 
 
 // ------------------------------------------------------------ the chat
 
-export function Chat({ topic, room, rooms, personas, onEditRoom, onRoomChanged, grip }: Props) {
+export function Chat({ topic, room, rooms, personas, onEditRoom, onRoomChanged, controls }: Props) {
   const notice = useNotice()
   const { settings } = useSettings()
   const { turns, status, flows, limits } = useAgents()
@@ -974,7 +974,7 @@ export function Chat({ topic, room, rooms, personas, onEditRoom, onRoomChanged, 
   return (
     <>
       <div className="column-head">
-        {grip}
+        {controls}
         <h2># {room.name}</h2>
         {(shown.posts.length > 0 || shown.groups.length > 0) && (
           <button

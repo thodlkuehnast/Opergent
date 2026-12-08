@@ -28,8 +28,8 @@ type View =
 
 const NAV: { kind: View['kind']; label: string }[] = [
   { kind: 'general', label: 'General' },
-  { kind: 'topics', label: 'Topics' },
   { kind: 'personas', label: 'Personas' },
+  { kind: 'topics', label: 'Topics' },
   { kind: 'archivist', label: 'Archivist' },
   { kind: 'supervisor', label: 'Supervisor' },
   { kind: 'rules', label: 'Rules' },
