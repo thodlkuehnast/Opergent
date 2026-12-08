@@ -307,11 +307,16 @@ function postTime(iso: string): string {
   return m ? `${m[1]} ${m[2]}` : iso
 }
 
-/** A post as an AI reads it, with a header; a post from another room names it, when the name is known. */
-export function formatPost(entry: LogEntry, roomName?: (id: string) => string | undefined): string {
+/**
+ * A post as an AI reads it, with a header; a post from another room names it,
+ * when the name is known. inRoom names the room of a post that look_up found
+ * in another room than the one of the AI.
+ */
+export function formatPost(entry: LogEntry, roomName?: (id: string) => string | undefined, inRoom?: string): string {
   const head = [nameWithTitle(entry.authorName || entry.author, entry.authorTitle)]
   if (entry.model) head.push(entry.model)
   head.push(postTime(entry.time))
+  if (inRoom) head.push(`in # ${inRoom}`)
   if (entry.fromRoom) {
     const name = roomName?.(entry.fromRoom)
     head.push(name ? `from # ${name}` : 'from another room')
@@ -476,4 +481,14 @@ export function leavePrompt(what: 'room' | 'topic', texts: AppTexts = DEFAULT_TE
 /** The message that ends a session that is nearly full: the AI keeps notes for its next one. */
 export function sessionEndPrompt(percent: number, texts: AppTexts = DEFAULT_TEXTS, scene: TextValues = {}): string {
   return [textOf(texts, 'sessionEnd.now', { ...scene, percent }), textOf(texts, 'sessionEnd.notes', scene)].filter(Boolean).join('\n\n')
+}
+
+/** The message that ends a session of Claude Code after a turn on the web: the AI keeps notes for its next one. */
+export function searchEndPrompt(texts: AppTexts = DEFAULT_TEXTS, scene: TextValues = {}): string {
+  return [textOf(texts, 'sessionEnd.search', scene), textOf(texts, 'sessionEnd.notes', scene)].filter(Boolean).join('\n\n')
+}
+
+/** The message that ends a session of Codex whose tools of the app changed: the AI keeps notes for the new one. */
+export function toolsEndPrompt(texts: AppTexts = DEFAULT_TEXTS, scene: TextValues = {}): string {
+  return [textOf(texts, 'sessionEnd.tools', scene), textOf(texts, 'sessionEnd.notes', scene)].filter(Boolean).join('\n\n')
 }

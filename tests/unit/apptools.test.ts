@@ -42,7 +42,7 @@ describe('the tools of the app', () => {
   it('offers writing to the main room only outside of it', () => {
     expect(toolsIn('main').map((t) => t.name)).toEqual(['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'])
     expect(toolsIn('research').map((t) => t.name)).toContain('post_to_main_room')
-    expect(appToolsFingerprint(toolsIn('main'))).toBe('2:change_note,look_up,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(toolsIn('main'))).toBe('3:change_note,look_up,read_memory,record_decision,remember')
     // Without tools nothing changes between versions: the session of a black box goes on.
     expect(appToolsFingerprint([])).toBe('1:')
   })
@@ -113,6 +113,36 @@ describe('the tools of the app', () => {
     )
   })
 
+  it('looks up posts in another room of the topic, or in all of them, and names the room of each post', async () => {
+    await store.postUserMessage(topicId, 'research', 'The logo goes blue.')
+    await store.postUserMessage(topicId, 'main', 'Is the logo done?')
+    const look = find(toolsIn('main'), 'look_up')
+    const there = await look.run({ query: 'logo', room: '# research' })
+    expect(there.text).toMatch(/^1 post matches, oldest first:\n\n\[You · \d{4}-\d{2}-\d{2} \d{2}:\d{2} · in # Research\]\nThe logo goes blue\.$/)
+    const all = await look.run({ query: 'logo', room: 'ALL' })
+    expect(all.text).toMatch(/^2 posts match, oldest first:\n\n\[You · [^\]]+ · in # Research\]\nThe logo goes blue\.\n\n\[You · [^\]·]+\]\nIs the logo done\?$/)
+    // Without a room, and with the name of its own, it looks only here.
+    expect((await look.run({ query: 'blue' })).text).toBe('No posts in this room match.')
+    expect((await look.run({ query: 'blue', room: 'Main room' })).text).toBe('No posts in this room match.')
+    expect((await look.run({ query: 'nothing', room: 'Research' })).text).toBe('No posts in # Research match.')
+    expect((await look.run({ query: 'nothing', room: 'all' })).text).toBe('No posts in the rooms of this topic match.')
+    expect(await look.run({ query: 'logo', room: 'Kitchen' })).toEqual({
+      text: 'This topic has no room named “Kitchen”. Its rooms: Main room, Research. Or give all for every room.',
+      isError: true
+    })
+  })
+
+  it('finds nothing in its own room after the start of the round, but everything in the other rooms', async () => {
+    const start = await store.postUserMessage(topicId, 'main', 'Where is the logo?')
+    await store.postUserMessage(topicId, 'main', 'The logo is in /brand.')
+    await store.postUserMessage(topicId, 'research', 'The logo is final.')
+    const look = find(appToolsFor({ store, topicId, roomId: 'main', isMainRoom: true, persona: mira, label: {}, until: start.id }), 'look_up')
+    const found = await look.run({ query: 'logo', room: 'all' })
+    expect(found.text).toContain('Where is the logo?')
+    expect(found.text).toContain('The logo is final.')
+    expect(found.text).not.toContain('/brand')
+  })
+
   it('reaches Claude Code as an MCP server with the same tools', async () => {
     const sdk = await import('@anthropic-ai/claude-agent-sdk')
     const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
@@ -149,7 +179,7 @@ describe('inter-room work', () => {
     expect(toolsIn('research').map((t) => t.name)).not.toContain('post_to_room')
     expect(toolsIn('research', { ...target, rooms: [] }).map((t) => t.name)).not.toContain('post_to_room')
     expect(toolsIn('research', target).map((t) => t.name).at(-1)).toBe('post_to_room')
-    expect(appToolsFingerprint(toolsIn('research', target))).toBe('2:change_note,look_up,post_to_main_room,post_to_room,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(toolsIn('research', target))).toBe('3:change_note,look_up,post_to_main_room,post_to_room,read_memory,record_decision,remember')
   })
 
   it('finds the room by its name as an AI writes it, and names the rooms when it does not', async () => {

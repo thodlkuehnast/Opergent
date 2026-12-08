@@ -112,6 +112,19 @@ export function withHourCache(env: Record<string, string | undefined>): Record<s
   return { ...env, CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' }
 }
 
+/**
+ * Claude Code condenses the session of a persona when its context nears this
+ * many tokens, also on a model with a window of a million: every request of a
+ * turn sends the whole session again, so a larger session costs more at each
+ * step. It sums up the session so far and goes on in the same session.
+ */
+export const COMPACT_WINDOW = 400_000
+
+/** The environment for a turn of a persona: Claude Code condenses its session at about COMPACT_WINDOW tokens. */
+export function withCompactWindow(env: Record<string, string | undefined>): Record<string, string | undefined> {
+  return { ...env, CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(COMPACT_WINDOW) }
+}
+
 export interface PermissionAsk {
   toolName: string
   toolUseId: string
@@ -146,6 +159,8 @@ export interface ClaudeTurnHandlers {
   /** Whether the app would like fresh usage limits. */
   limitsStale(): boolean
   onActivity(text: string): void
+  /** Claude Code condensed the session: its context before and, when it says, after. */
+  onCompacted?(before: number, after: number | null): void
   askPermission(ask: PermissionAsk): Promise<PermissionResult>
 }
 
@@ -585,6 +600,7 @@ export class ClaudeTurn {
     let model = params.model
     let gotResult = false
     let started = false
+    let compacting = false
     const reportTokens = () => {
       const tokens = tokensOf(steps, null)
       if (tokens) handlers.onTokens(tokens)
@@ -616,6 +632,20 @@ export class ClaudeTurn {
         }
         if (message.type === 'system' && message.subtype === 'api_retry') {
           handlers.onActivity(`Connection problem, trying again (${message.attempt}/${message.max_retries})…`)
+          continue
+        }
+        if (message.type === 'system' && message.subtype === 'status') {
+          // Condensing the session takes a while; after it, also when it failed, the AI thinks again.
+          const now = message.status === 'compacting'
+          if (now !== compacting) handlers.onActivity(now ? 'Condensing its session…' : 'Thinking…')
+          compacting = now
+          continue
+        }
+        if (message.type === 'system' && message.subtype === 'compact_boundary') {
+          const { pre_tokens: before, post_tokens: after } = message.compact_metadata
+          handlers.onCompacted?.(num(before), typeof after === 'number' && after > 0 ? after : null)
+          if (compacting) handlers.onActivity('Thinking…')
+          compacting = false
           continue
         }
         if (message.type === 'stream_event') {

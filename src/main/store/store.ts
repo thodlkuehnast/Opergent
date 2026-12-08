@@ -1344,24 +1344,35 @@ export class Store {
     return { name: wanted, text: normalizeNewlines((await readTextIfExists(file)) ?? '') }
   }
 
-  /** Earlier posts of the room: the newest that match the words and the time, oldest first. */
   /** The newest entry of a room written since the start; null before the first. */
   latestEntryId(topicId: string, roomId: string): string | null {
     return this.latestEntries.get(`${topicId}/${roomId}`) ?? null
   }
 
-  /** Earlier posts of the room for an AI, up to until: the entry its round began with. */
+  /**
+   * Earlier posts for an AI: the newest that match the words and the time,
+   * oldest first. In its own room up to until, the entry its round began
+   * with; rooms names other rooms of the topic to look in as well, or instead.
+   */
   async lookUp(
     topicId: string,
     roomId: string,
     personaId: string,
     raw: { query?: unknown; from?: unknown; to?: unknown; limit?: unknown },
-    until?: string | null
+    until?: string | null,
+    rooms: string[] = [roomId]
   ): Promise<LookUpResult> {
     await this.member(topicId, roomId, personaId)
     const query = parseLookUp(raw)
-    const entries = await readEntries(topics.roomDir(this.layout, topicId, roomId), Number.POSITIVE_INFINITY)
-    return lookUpEntries(entriesUntil(entries, until), query)
+    const entries: LogEntry[] = []
+    for (const id of rooms) {
+      this.checkId(id)
+      const all = await readEntries(topics.roomDir(this.layout, topicId, id), Number.POSITIVE_INFINITY)
+      entries.push(...(id === roomId ? entriesUntil(all, until) : all))
+    }
+    // The posts of several rooms in the order they were written.
+    if (rooms.length > 1) entries.sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
+    return lookUpEntries(entries, query)
   }
 
   /**

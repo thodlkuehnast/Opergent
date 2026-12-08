@@ -22,6 +22,7 @@
 //   "remove note <memory>: <piece>"            removes the note that contains the piece
 //   "read memory <name>"                       reads a memory, e.g. "read memory topic"
 //   "look up <words>"                          looks up earlier posts of the room
+//   "look up <words> in room <name|all>"       looks up earlier posts of another room, or of all
 //   "decide: <text>"                           records a decision
 //   "tell the main room: <text>"               writes to the main room
 //   "tell room <name>: <text>"                 writes to another room and starts a round there
@@ -37,6 +38,8 @@
 // environment, like Claude Code; it writes to the cache for an hour when its
 // environment asks for that. “fill the context” makes it report a session
 // that is 85 % full, and when its session ends it keeps a note for the topic.
+// “condense the session” makes it condense its session first, as Claude Code
+// does at the window its environment sets.
 // As the archivist it removes lines that are there twice, keeps the newest
 // notes that fit and moves the others to the memory core, shortens decisions
 // to their first sentence, gives posts their longest words as keywords and
@@ -107,8 +110,8 @@ export function fakeToolUse(post: string): FakeToolUse | null {
   if (remove) return { tool: 'change_note', input: { memory: remove[1].toLowerCase(), note: remove[2].trim(), reason: 'Asked for it in the chat.' } }
   const read = /\bread memory ?([\w./-]*)/i.exec(post)
   if (read) return { tool: 'read_memory', input: read[1] ? { file: read[1] } : {} }
-  const look = /\blook up ([^\n]+)/i.exec(post)
-  if (look) return { tool: 'look_up', input: { query: look[1].trim() } }
+  const look = /\blook up ([^\n]+?)(?: in room ([^\n]+))?(?:\n|$)/i.exec(post)
+  if (look) return { tool: 'look_up', input: { query: look[1].trim(), ...(look[2] ? { room: look[2].trim() } : {}) } }
   const decide = /\bdecide: ([\s\S]+)/i.exec(post)
   if (decide) return { tool: 'record_decision', input: { text: decide[1].trim() } }
   const main = /\btell the main room: ([\s\S]+)/i.exec(post)
@@ -706,6 +709,16 @@ export function createFakeQuery(config: FakeOptions = {}): QueryFn {
         yield* say(answer)
         yield result(answer)
         return
+      }
+      if (post.includes('condense the session') && options?.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW) {
+        yield message({ type: 'system', subtype: 'status', status: 'compacting', session_id: sessionId })
+        yield message({
+          type: 'system',
+          subtype: 'compact_boundary',
+          session_id: sessionId,
+          compact_metadata: { trigger: 'auto', pre_tokens: 371_452, post_tokens: 23_118 }
+        })
+        yield message({ type: 'system', subtype: 'status', status: null, session_id: sessionId })
       }
       const use = fakeSessionEndUse(text) ?? fakeToolUse(original)
       if (use) {

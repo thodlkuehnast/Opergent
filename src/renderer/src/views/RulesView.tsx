@@ -637,8 +637,8 @@ function togetherText(preview: TextPreview, own: string | null): string {
 const FIXED: { title: string; text: string; why: string }[] = [
   {
     title: 'Header of a post',
-    text: '[Mira, Architect · Claude Opus 5.5 · 2026-12-02 08:15]\n[Nova · GPT-6.2 · 2026-12-02 08:16 · from # Design]',
-    why: 'The app takes it out when an AI repeats it in its answer, and look_up finds posts in the same form. The line “Post headers” that explains it can be changed.'
+    text: '[Mira, Architect · Claude Opus 5.5 · 2026-12-02 08:15]\n[Nova · GPT-6.2 · 2026-12-02 08:16 · from # Design]\n[Kim · Claude Sonnet 5.5 · 2026-12-02 08:17 · in # Office]',
+    why: 'The app takes it out when an AI repeats it in its answer, and look_up finds posts in the same form, a post of another room with “in # …”. The line “Post headers” that explains it can be changed.'
   },
   {
     title: '@Name and the frame of the recap',

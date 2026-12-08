@@ -175,7 +175,7 @@ describe('system prompt', () => {
     expect(buildSystemPrompt(context())).not.toContain('The app gives you tools')
     const prompt = buildSystemPrompt(context({ tools: ['remember', 'read_memory', 'look_up', 'record_decision'] }))
     expect(prompt).toContain(
-      '- The app gives you tools: remember keeps a note in your memories; read_memory reads a memory in full or your memory core; look_up finds earlier posts of this room; record_decision records a decision of the topic. Your memories change only through these tools; use them when something is worth keeping.'
+      '- The app gives you tools: remember keeps a note in your memories; read_memory reads a memory in full or your memory core; look_up finds earlier posts of this room and of the other rooms of the topic; record_decision records a decision of the topic. Your memories change only through these tools; use them when something is worth keeping.'
     )
     expect(prompt).not.toContain('post_to_main_room')
   })
