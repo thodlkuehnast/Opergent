@@ -49,7 +49,7 @@ function FileEditor({ topic, entry, refresh }: { topic: Topic; entry: FileEntry;
  * The files of the work folder. Below them, a Markdown file you select opens
  * in the editor; otherwise the log of the open room shows there as it grows.
  */
-export function Explorer({ topic, room, grip }: { topic: Topic; room?: Room; grip?: ReactNode }) {
+export function Explorer({ topic, room, controls }: { topic: Topic; room?: Room; controls?: ReactNode }) {
   const notice = useNotice()
   const unsaved = useUnsaved()
   const [refresh, setRefresh] = useState(0)
@@ -183,7 +183,7 @@ export function Explorer({ topic, room, grip }: { topic: Topic; room?: Room; gri
   return (
     <>
       <div className="column-head">
-        {grip}
+        {controls}
         <h2>Work folder</h2>
         {room && !live && (
           <button className="btn small" title={`Show the log of # ${room.name} below the files`} onClick={showLog}>

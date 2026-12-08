@@ -532,6 +532,35 @@ test('titles, your color, tokens, editors, room rules, windows and black box', a
   await page.getByTestId('grip-rooms').dragTo(page.locator('[data-pane="chat"]'))
   await expect(page.locator('.workspace > .column').first()).toHaveAttribute('data-pane', 'rooms')
 
+  // – collapses a window to a narrow bar, and the others get its room; opened again, it is as it was
+  const files = page.locator('[data-pane="files"]')
+  const roomsWidth = (await rooms.boundingBox())!.width
+  const chatWidth = (await chat(page).boundingBox())!.width
+  await page.locator('.tree-row', { hasText: 'Requirements.md' }).click()
+  await text.fill('# Requirements\n\n- Fast pages\n- Not saved yet\n')
+  await page.getByTestId('collapse-files').click()
+  await expect(files.locator('.column-head')).toBeHidden()
+  await expect(files.getByRole('button', { name: 'Expand Work folder' })).toBeVisible()
+  await expect.poll(async () => Math.round((await files.boundingBox())!.width)).toBe(34)
+  await expect.poll(async () => (await chat(page).boundingBox())!.width).toBeGreaterThan(chatWidth + 400)
+  await files.getByRole('button', { name: 'Expand Work folder' }).click()
+  await expect(text).toHaveValue('# Requirements\n\n- Fast pages\n- Not saved yet\n')
+  await editor.getByRole('button', { name: 'Discard' }).click()
+  await expect(text).toHaveValue('# Requirements\n\n- Fast pages\n')
+  // The last open window stays open, and the windows stay collapsed after a restart
+  await page.getByTestId('collapse-rooms').click()
+  await page.getByTestId('collapse-files').click()
+  await expect(page.getByTestId('collapse-chat')).toBeDisabled()
+  await shot('9b-collapsed-windows')
+  await page.reload()
+  await page.waitForSelector('.topbar')
+  await page.locator('.card', { hasText: 'Website relaunch' }).click()
+  await expect(page.locator('.workspace > .column.collapsed')).toHaveCount(2)
+  await page.getByTestId('expand-rooms').click()
+  await page.getByTestId('expand-files').click()
+  await expect(page.locator('.workspace > .column.collapsed')).toHaveCount(0)
+  await expect.poll(async () => Math.round((await rooms.boundingBox())!.width)).toBe(Math.round(roomsWidth))
+
   // A participant with data turns grey when removed; × again deletes its data for good
   await page.getByRole('button', { name: 'Edit topic' }).click()
   await page.getByRole('button', { name: 'Remove Kim' }).click()
