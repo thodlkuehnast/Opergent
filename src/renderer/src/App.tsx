@@ -4,6 +4,7 @@ import type { AppInfo, Persona, Topic } from '../../shared/types'
 import { AgentsProvider, useAgents, useStopAll } from './agents'
 import { api } from './api'
 import { NoticeProvider, useNotice } from './components/Notices'
+import { ProviderMark, providerLabel } from './components/ProviderMark'
 import { TopicIcon } from './components/TopicIcon'
 import { SettingsProvider } from './settings'
 import { UnsavedProvider, useUnsaved } from './unsaved'
@@ -37,7 +38,7 @@ const NAV: { kind: View['kind']; label: string }[] = [
 ]
 
 function AgentsIndicator() {
-  const { status } = useAgents()
+  const { status, turns } = useAgents()
   const stopAll = useStopAll()
   if (status.running === 0) return null
   const working = status.running === 1 ? '1 AI at work' : `${status.running} AIs at work`
@@ -45,6 +46,13 @@ function AgentsIndicator() {
     <div className="agents-status" data-testid="agents-status">
       <span className="pulse" aria-hidden="true" />
       <span>{working}</span>
+      {turns.length > 0 && (
+        <span className="agents-marks">
+          {turns.map((t) => (
+            <ProviderMark key={t.id} provider={t.provider} size={14} label={`${t.personaName}, ${providerLabel(t.provider)}`} />
+          ))}
+        </span>
+      )}
       {status.waiting > 0 && <span className="waiting">{status.waiting} waiting for your approval</span>}
       <button className="btn small danger" onClick={stopAll}>
         Stop all

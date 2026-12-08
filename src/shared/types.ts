@@ -543,6 +543,8 @@ export interface LiveTurn {
   personaName: string
   personaTitle: string
   model: string
+  /** Through which provider it works in this turn, also when it falls back to the other one. */
+  provider: Provider
   effort: string
   started: string
   /** The answer as far as it has arrived. */

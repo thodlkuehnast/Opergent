@@ -10,6 +10,7 @@ import { RoomDialog } from '../components/RoomDialog'
 import { TextEditor } from '../components/TextEditor'
 import { TopicDialog } from '../components/TopicDialog'
 import { TopicIcon } from '../components/TopicIcon'
+import { WorkingLamp } from '../components/WorkingLamp'
 import { loadPaneLayout, maxPaneWidth, PANE_MIN, paneColumns, resizeTarget, savePaneLayout, toggleCollapsed, type PaneId, type PaneLayout } from '../layout'
 import { SplitLine, useStoredSize } from '../split'
 import { useUnsaved } from '../unsaved'
@@ -504,6 +505,7 @@ export function WorkspaceView({ topicId, roomRequest, personas, baseFolder, onTo
                     >
                       <span className="room-hash">#</span>
                       <span>{r.name}</span>
+                      <WorkingLamp topicId={topicId} roomId={r.id} testId="room-working" />
                       <span className="count" title="Participants">
                         {r.participants.length}
                       </span>

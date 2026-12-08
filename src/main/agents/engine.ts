@@ -672,6 +672,7 @@ export class AgentEngine {
       name: persona?.name ?? personaId,
       title: persona?.title ?? '',
       model: persona ? modelName(persona.model) : '',
+      provider: persona?.provider ?? 'anthropic',
       effort: persona?.effort ?? ''
     }
     const key = runKey(topicId, roomId, personaId)
@@ -688,6 +689,7 @@ export class AgentEngine {
         personaName: label.name,
         personaTitle: label.title,
         model: label.model,
+        provider: label.provider,
         effort: label.effort,
         started: localIso(),
         text: '',
@@ -841,6 +843,7 @@ export class AgentEngine {
     run.live.personaName = persona.name
     run.live.personaTitle = persona.title
     run.live.model = modelName(persona.model)
+    run.live.provider = persona.provider
     run.live.effort = persona.effort
     this.emitTurn(run, true)
 
@@ -1149,6 +1152,7 @@ export class AgentEngine {
     run.live.personaName = persona.name
     run.live.personaTitle = persona.title
     run.live.model = modelName(persona.model)
+    run.live.provider = persona.provider
     run.live.effort = persona.effort
     run.quiet = true
     this.setActivity(run, 'Keeping notes before it leaves')

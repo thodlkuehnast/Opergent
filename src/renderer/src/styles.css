@@ -1340,6 +1340,12 @@ textarea {
   color: var(--text-muted);
 }
 
+.agents-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .agents-status .waiting {
   color: var(--danger);
   font-weight: 600;
