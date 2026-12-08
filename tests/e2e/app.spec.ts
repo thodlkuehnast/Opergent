@@ -1381,6 +1381,58 @@ test('clearing memories, and deleting personas and topics', async () => {
 
   // A topic card: Delete for good, or Archive instead; the work folder stays
   await page.getByRole('button', { name: 'Topics' }).click()
+  // Next to each card, the folders of its topic: a click opens one in Explorer, and the ⓘ says what is in it,
+  // why it is a folder of its own and who has access
+  const teamFolders = page.getByTestId('topic-card').filter({ hasText: 'Team' }).getByTestId('topic-folders')
+  await expect(teamFolders.getByRole('button', { name: /^Memory of / })).toHaveText(['Mira', 'Lena', 'Noah'])
+  // No backup has run since the topic was created
+  await expect(teamFolders.getByRole('button', { name: 'Backup', exact: true })).toBeDisabled()
+  const tip = page.getByRole('tooltip')
+  await teamFolders.getByRole('button', { name: 'About “Work folder”' }).hover()
+  await expect(tip).toContainText(path.join(base, 'work', teamId))
+  await expect(tip).toContainText('You, and the AIs of the topic by their rights: Mira, Lena and Noah (read, write, commands).')
+  await shot('48-topic-folders')
+  await teamFolders.getByRole('button', { name: 'About “Memories of the AIs for this topic”' }).hover()
+  await expect(tip).toContainText('Why a folder of its own')
+  await expect(tip).toContainText('belongs to its AI, not to the topic')
+  await expect(tip).toContainText(path.join(miraMemory, 'topics', teamId))
+  // The box stays while the mouse moves onto it; Escape closes it
+  await tip.hover()
+  await expect(tip).toContainText('No other AI reads it.')
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await page.mouse.move(0, 0)
+  await teamFolders.getByRole('button', { name: 'About “Backup”' }).focus()
+  await expect(tip).toContainText('No copy yet: no backup has run since the topic was created.')
+  await teamFolders.getByRole('button', { name: 'About “Backup”' }).blur()
+  await expect(tip).toHaveCount(0)
+  // In the black box topic, only you work in its work folder; Kim left “Website relaunch” and its memory stays
+  const sealedFolders = page.getByTestId('topic-card').filter({ hasText: 'Sealed' }).getByTestId('topic-folders')
+  await sealedFolders.getByRole('button', { name: 'About “Work folder”' }).hover()
+  await expect(tip).toContainText('Only you. The AIs of this black box topic work in an empty folder')
+  const websiteFolders = page.getByTestId('topic-card').filter({ hasText: 'Website relaunch' }).getByTestId('topic-folders')
+  await expect(websiteFolders.getByRole('button', { name: /^Memory of / })).toHaveText(['Box', 'Kim (left)'])
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    Object.assign(globalThis, { openedFolders: opened, openPathBefore: shell.openPath })
+    shell.openPath = async (target: string) => {
+      opened.push(target)
+      return ''
+    }
+  })
+  await teamFolders.getByRole('button', { name: 'Logs and decisions', exact: true }).click()
+  await teamFolders.getByRole('button', { name: 'Memory of Lena for this topic' }).click()
+  await teamFolders.getByRole('button', { name: 'Work folder', exact: true }).click()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as unknown as { openedFolders: string[] }).openedFolders))
+    .toEqual([
+      path.join(base, 'data', 'topics', teamId),
+      path.join(base, 'data', 'personas', 'lena', 'memory', 'topics', teamId),
+      path.join(base, 'work', teamId)
+    ])
+  await app.evaluate(({ shell }) => {
+    shell.openPath = (globalThis as unknown as { openPathBefore: typeof shell.openPath }).openPathBefore
+  })
   const sealedId = await topicIdOf('Sealed')
   const sealedWork = path.join(base, 'work', sealedId)
   expect(existsSync(sealedWork)).toBe(true)

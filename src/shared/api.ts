@@ -43,6 +43,7 @@ import type {
   SupervisorSettings,
   TextFile,
   Topic,
+  TopicFolder,
   TopicInput,
   TurnContextView,
   VoiceModel,
@@ -112,6 +113,10 @@ export interface OpergentApi {
     delete(id: string): Promise<void>
     /** What participants and former participants left behind in the topic. */
     participantData(id: string): Promise<ParticipantData[]>
+    /** The folders of the topic: work folder, its folder in data, the memory of each AI for it and its copy in the backup. */
+    folders(id: string): Promise<TopicFolder[]>
+    /** Opens one of them in Explorer, by its key. */
+    openFolder(id: string, key: string): Promise<void>
     /** The archivist's icon and color for a topic, with more ideas. Nothing is saved. */
     suggestIcon(subject: IconSubject): Promise<IconSuggestion>
     /** A topic changed without the window, such as when the archivist gave it an icon. */
@@ -326,6 +331,8 @@ export const CHANNELS = {
   topicsArchive: 'topics:archive',
   topicsDelete: 'topics:delete',
   topicsParticipantData: 'topics:participant-data',
+  topicsFolders: 'topics:folders',
+  topicsOpenFolder: 'topics:open-folder',
   topicsSuggestIcon: 'topics:suggest-icon',
   topicsChanged: 'topics:changed',
   roomsList: 'rooms:list',

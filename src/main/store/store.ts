@@ -30,6 +30,7 @@ import type {
   TextFile,
   TokenTotals,
   Topic,
+  TopicFolder,
   TopicIconChoice,
   TurnContextView
 } from '../../shared/types'
@@ -632,6 +633,42 @@ export class Store {
       }
     }
     return [...result.values()]
+  }
+
+  /**
+   * The folders of a topic, for the overview Topics: its work folder, its
+   * folder in data (rooms, logs, decisions), the memory of each AI for it and
+   * its copy in the backup, each with whether it is there now. A former
+   * participant counts while its memory is still there.
+   */
+  async topicFolders(topicId: string): Promise<TopicFolder[]> {
+    this.checkId(topicId)
+    const topic = await topics.getTopic(this.layout, topicId)
+    const all = await this.listPersonas()
+    const folder = async (key: string, kind: TopicFolder['kind'], dir: string, personaId = ''): Promise<TopicFolder> => ({
+      key,
+      kind,
+      personaId,
+      path: dir,
+      exists: await isDirectory(dir)
+    })
+    const found = [await folder('work', 'work', topic.workFolder), await folder('data', 'data', topics.topicDir(this.layout, topic.id))]
+    for (const id of [...topic.participants, ...topic.formerParticipants]) {
+      const persona = all.find((p) => p.id === id)
+      if (!persona) continue
+      const memory = await folder(`memory:${id}`, 'memory', path.join(personas.memoryDir(this.layout, persona), 'topics', topic.id), id)
+      if (memory.exists || topic.participants.includes(id)) found.push(memory)
+    }
+    found.push(await folder('backup', 'backup', path.join(this.layout.backup, 'topics', topic.id)))
+    return found
+  }
+
+  /** The full path of a folder of the topic, by its key, to open it in Explorer. */
+  async topicFolderPath(topicId: string, key: string): Promise<string> {
+    const found = (await this.topicFolders(topicId)).find((f) => f.key === key)
+    if (!found) throw new Error('Unknown folder.')
+    if (!found.exists) throw new Error('This folder does not exist.')
+    return found.path
   }
 
   /** Deletes the memory of these personas for the topic and their sessions in its rooms. Posts stay. */

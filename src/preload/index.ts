@@ -68,6 +68,8 @@ const api: OpergentApi = {
     archive: (id) => invoke(CHANNELS.topicsArchive, id),
     delete: (id) => invoke(CHANNELS.topicsDelete, id),
     participantData: (id) => invoke(CHANNELS.topicsParticipantData, id),
+    folders: (id) => invoke(CHANNELS.topicsFolders, id),
+    openFolder: (id, key) => invoke(CHANNELS.topicsOpenFolder, id, key),
     suggestIcon: (subject) => invoke(CHANNELS.topicsSuggestIcon, subject),
     onChange: (callback) => subscribe<Topic>(CHANNELS.topicsChanged, callback)
   },
