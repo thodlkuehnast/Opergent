@@ -49,7 +49,7 @@ import { addDecision, pinnedIds, removeDecision, replaceDecisionTexts, withoutMa
 import { removeSessions, sessionPersonas } from './sessions'
 import { listFolder, readTextFile, resolveReallyInside, writeTextFile } from './explorer'
 import { readFileAt, readFileHistory, withHistory, type HistoryAuthor, type HistoryScope, type HistoryStep } from './history'
-import { addNote, corePath, keepLineEnds, MEMORY_TARGETS, noteDate, noteEntryText } from './memory'
+import { addNote, changedNoteEntryText, changeNote, corePath, keepLineEnds, MEMORY_TARGETS, noteDate, noteEntryText, targetForAI } from './memory'
 import { lookUpEntries, parseLookUp, type LookUpResult } from './lookup'
 import { partTexts, readContextRecords, removePersonaContext } from './contextlog'
 import { findModel } from '../../shared/models'
@@ -102,6 +102,8 @@ const MAX_RULES_LENGTH = 200_000
 /** A text of the app is a line or a paragraph; this is far more than any needs. */
 const MAX_APP_TEXT_LENGTH = 8000
 const MAX_NOTE_LENGTH = 2000
+/** A piece of a note by which an AI names the note it changes. */
+const MAX_NOTE_PIECE_LENGTH = 500
 const MAX_REASON_LENGTH = 200
 const MAX_DECISION_LENGTH = 4000
 /** Files of the memory core an AI can read, at most. */
@@ -1248,6 +1250,62 @@ export class Store {
       effort: options.label?.effort,
       memory: { action: 'note', target: where },
       text: noteEntryText(where, text, why)
+    })
+  }
+
+  /**
+   * An AI changes a note of its own memory or of its memory for the topic: the
+   * note that contains the piece is replaced by the new one, dated and in its
+   * place, or removed when there is no new one. Like a note, the change is a
+   * step of the history with the reason and an entry in the log of the room.
+   * The memory of a room belongs to everyone in it, so its notes stay.
+   */
+  async changeMemoryNote(
+    topicId: string,
+    roomId: string,
+    personaId: string,
+    target: unknown,
+    piece: unknown,
+    note: unknown,
+    reason: unknown,
+    options: { left?: boolean; label?: AuthorLabel } = {}
+  ): Promise<LogEntry> {
+    const { topic, room, persona } = options.left ? await this.formerMember(topicId, roomId, personaId) : await this.member(topicId, roomId, personaId)
+    if (target === 'room') {
+      throw new Error('The memory of the room belongs to everyone in it. You can change notes only in your own memories: personal or topic.')
+    }
+    if (target !== 'personal' && target !== 'topic') throw new Error('Unknown memory. Use personal or topic.')
+    const where: MemoryTarget = target
+    const wanted = cleanLine(piece, MAX_NOTE_PIECE_LENGTH, 'The piece of the note')
+    const text = note === null || note === undefined ? null : cleanText(note, MAX_NOTE_LENGTH, 'The new text')
+    const why = cleanLine(reason, MAX_REASON_LENGTH, 'The reason')
+    const { place } = this.notePlace(where, topic, room, persona)
+    const date = noteDate(localIso())
+    const message = `${text === null ? 'Removed a note' : 'Changed a note'}: ${why}`
+    const before = await withHistory(place.repo, place.scope, message, personaAuthor(persona), () =>
+      withLock(path.resolve(place.file), async () => {
+        const raw = (await readTextIfExists(place.file)) ?? ''
+        const change = changeNote(raw, wanted, text, date)
+        if ('problem' in change) {
+          const memory = targetForAI(where)
+          if (change.problem === 'short') throw new Error('Give a longer piece of the note, at least a few words.')
+          if (change.problem === 'several') throw new Error(`${change.count} notes in ${memory} contain “${wanted}”. Give a piece that only one of them contains.`)
+          throw new Error(`No note in ${memory} contains “${wanted}”. Give a piece of it as it is written there; read_memory shows the memory in full.`)
+        }
+        await writeFileAtomic(place.file, keepLineEnds(raw, change.text))
+        return change.before
+      })
+    )
+    this.memoryChanged(where === 'personal' ? `persona:${persona.id}` : `topic:${topic.id}:${persona.id}`, 'ai')
+    return this.append(topic, room, {
+      kind: 'memory',
+      author: persona.id,
+      authorName: persona.name,
+      authorTitle: persona.title || undefined,
+      model: options.label?.model,
+      effort: options.label?.effort,
+      memory: { action: 'note', target: where, change: text === null ? 'remove' : 'replace' },
+      text: changedNoteEntryText(where, before, text, why)
     })
   }
 

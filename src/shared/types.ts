@@ -206,6 +206,8 @@ export interface MemoryAction {
   target?: MemoryTarget | 'decisions'
   /** For a condensing of a persona's memory: the persona. */
   owner?: string
+  /** For a note: the AI replaced or removed a note of its own instead of adding one. */
+  change?: 'replace' | 'remove'
 }
 
 export interface LogEntry {

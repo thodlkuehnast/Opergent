@@ -357,10 +357,10 @@ describe('tools of the app through Codex', () => {
     expect(note).toMatchObject({ author: 'nova', memory: { action: 'note', target: 'personal' } })
     const room = store.roomFolder(topicId, 'main')
     const record = await readSession(room, 'nova')
-    expect(record?.tools).toBe('2:look_up,read_memory,record_decision,remember')
+    expect(record?.tools).toBe('2:change_note,look_up,read_memory,record_decision,remember')
     // In the app's own namespace, which Codex offers the model as calls of their own.
     expect(codex.threads.get(record!.session)?.tools).toEqual(
-      ['remember', 'read_memory', 'look_up', 'record_decision'].map((name) => ({ namespace: 'opergent', name }))
+      ['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'].map((name) => ({ namespace: 'opergent', name }))
     )
     // A session from before the tools (or with others) is not resumed: Codex keeps the tools a session started with.
     await saveSession(room, 'nova', { ...record!, tools: undefined })

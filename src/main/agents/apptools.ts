@@ -1,8 +1,9 @@
-// The tools the app gives the AIs of a room: keep a note in a memory, read a
-// memory, look up earlier posts of the room, record a decision, write to the
-// main room and, with inter-room work, write to another room and start a round
-// there. Claude Code gets them from an MCP server inside the app, Codex as
-// tools of its session; both end up here. A black box gets none.
+// The tools the app gives the AIs of a room: keep a note in a memory, change
+// or remove a note of its own, read a memory, look up earlier posts of the
+// room, record a decision, write to the main room and, with inter-room work,
+// write to another room and start a round there. Claude Code gets them from
+// an MCP server inside the app, Codex as tools of its session; both end up
+// here. A black box gets none.
 
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
@@ -73,6 +74,8 @@ const POST_CHARS = 6000
 const READ_CHARS = 60_000
 
 const NOTE_MAX = 2000
+/** A piece of a note by which an AI names the note it changes. */
+const PIECE_MAX = 500
 const REASON_MAX = 200
 const DECISION_MAX = 4000
 const POST_MAX = 20_000
@@ -91,6 +94,8 @@ export function appToolActivity(name: string): string {
   switch (appToolName(name)) {
     case 'remember':
       return 'Taking a note'
+    case 'change_note':
+      return 'Changing a note'
     case 'read_memory':
       return 'Reading the memory'
     case 'look_up':
@@ -191,6 +196,19 @@ export function appToolsFor(target: AppToolTarget): AppTool[] {
       async ({ memory, note, reason }) => {
         await store.noteMemory(topicId, roomId, persona.id, memory, note, reason, { left, label: target.label })
         return `Noted in ${targetForAI(memory)}.`
+      }
+    ),
+    tool(
+      'change_note',
+      {
+        memory: field(z.enum(['personal', 'topic']), 'tool.change_note.memory'),
+        note: field(z.string().min(1).max(PIECE_MAX), 'tool.change_note.note'),
+        text: field(z.string().min(1).max(NOTE_MAX).optional(), 'tool.change_note.text'),
+        reason: field(z.string().min(1).max(REASON_MAX), 'tool.change_note.reason')
+      },
+      async ({ memory, note, text, reason }) => {
+        await store.changeMemoryNote(topicId, roomId, persona.id, memory, note, text ?? null, reason, { left, label: target.label })
+        return text === undefined ? `Removed the note from ${targetForAI(memory)}.` : `Changed the note in ${targetForAI(memory)}.`
       }
     ),
     tool(

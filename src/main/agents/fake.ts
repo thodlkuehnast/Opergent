@@ -18,6 +18,8 @@
 //   "ping pong"      hands back with "@<name> ping pong" ("ping pong with <name>" starts it)
 // and uses the tools of the app:
 //   "remember <personal|topic|room>: <note>"   keeps the note
+//   "change note <memory>: <piece> -> <text>"  replaces the note that contains the piece
+//   "remove note <memory>: <piece>"            removes the note that contains the piece
 //   "read memory <name>"                       reads a memory, e.g. "read memory topic"
 //   "look up <words>"                          looks up earlier posts of the room
 //   "decide: <text>"                           records a decision
@@ -97,6 +99,12 @@ export interface FakeToolUse {
 export function fakeToolUse(post: string): FakeToolUse | null {
   const note = /\bremember (personal|topic|room): ([\s\S]+)/i.exec(post)
   if (note) return { tool: 'remember', input: { memory: note[1].toLowerCase(), note: note[2].trim(), reason: 'Asked for it in the chat.' } }
+  const change = /\bchange note (\w+): ([^\n]+?) -> ([\s\S]+)/i.exec(post)
+  if (change) {
+    return { tool: 'change_note', input: { memory: change[1].toLowerCase(), note: change[2].trim(), text: change[3].trim(), reason: 'Asked for it in the chat.' } }
+  }
+  const remove = /\bremove note (\w+): ([^\n]+)/i.exec(post)
+  if (remove) return { tool: 'change_note', input: { memory: remove[1].toLowerCase(), note: remove[2].trim(), reason: 'Asked for it in the chat.' } }
   const read = /\bread memory ?([\w./-]*)/i.exec(post)
   if (read) return { tool: 'read_memory', input: read[1] ? { file: read[1] } : {} }
   const look = /\blook up ([^\n]+)/i.exec(post)

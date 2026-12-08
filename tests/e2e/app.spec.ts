@@ -913,7 +913,7 @@ test('the tools of the AIs: notes, look up, decisions and a post to the main roo
   await inspector.locator('summary', { hasText: 'Earlier in this session' }).click()
   await expect(inspector).toContainText('2 turns')
   await inspector.locator('summary', { hasText: /^Tools/ }).click()
-  await expect(inspector).toContainText('remember, read_memory, look_up, record_decision, post_to_main_room')
+  await expect(inspector).toContainText('remember, change_note, read_memory, look_up, record_decision, post_to_main_room')
   await shot('26-what-mira-saw')
   await inspector.getByRole('button', { name: 'Close' }).click()
   await expect(inspector).toHaveCount(0)
@@ -924,6 +924,30 @@ test('the tools of the AIs: notes, look up, decisions and a post to the main roo
   await expect(page.getByRole('dialog', { name: 'What Mira saw' })).toHaveCount(0)
   await send('look up prefers blue')
   await expect(posts('Done.').last()).toContainText('remember topic: The client prefers blue.')
+  await expect(live).toHaveCount(0)
+
+  // A note that is outdated: Mira changes it in its place, then removes it; the other note stays, the open editor follows, and Git keeps both steps
+  await send('remember topic: The logo is square.')
+  await expect(posts('Done. Noted in your memory for this topic.')).toHaveCount(2)
+  await send('change note topic: logo is square -> The logo is round.')
+  await expect(posts('Done. Changed the note in your memory for this topic.')).toBeVisible()
+  const changedNote = page.getByTestId('memory-entry').filter({ hasText: 'changed a note' })
+  await expect(changedNote.locator('summary')).toHaveText(/^\d\d:\d\d Mira changed a note in the topic memory$/)
+  await changedNote.locator('summary').click()
+  await expect(changedNote).toContainText('The logo is round.')
+  await expect(changedNote.locator('blockquote')).toContainText(': The logo is square.')
+  await expect(topicMemory).toHaveValue(/^# Mira in the topic Team\n\n- \d{4}-\d{2}-\d{2}: The client prefers blue\.\n- \d{4}-\d{2}-\d{2}: The logo is round\.\n$/)
+  await send('remove note topic: logo is round')
+  await expect(posts('Done. Removed the note from your memory for this topic.')).toBeVisible()
+  const removedNote = page.getByTestId('memory-entry').filter({ hasText: 'removed a note' })
+  await expect(removedNote.locator('summary')).toHaveText(/^\d\d:\d\d Mira removed a note from the topic memory$/)
+  await expect(topicMemory).toHaveValue(/^# Mira in the topic Team\n\n- \d{4}-\d{2}-\d{2}: The client prefers blue\.\n$/)
+  expect((await history(topicMemoryDir)).slice(0, 4)).toEqual([
+    'Mira | Removed a note: Asked for it in the chat.',
+    'Mira | Changed a note: Asked for it in the chat.',
+    'Mira | Note: Asked for it in the chat.',
+    'Mira | Note: Asked for it in the chat.'
+  ])
   await expect(live).toHaveCount(0)
 
   // A decision: in the decisions of the topic, and 📌 takes it out again like a pinned post
@@ -1460,7 +1484,7 @@ test('API keys in the settings, a persona on the key, the fallback and the cost'
   await message.fill('Nova, what do you get?')
   await page.keyboard.press('Enter')
   const apiAnswer = chat(page).locator('.row', { has: page.locator('.message:not(.mine):not(.live)', { hasText: 'System prompt: from the app. Tools: none.' }) })
-  await expect(apiAnswer).toContainText('App tools: remember, read_memory, look_up, record_decision.')
+  await expect(apiAnswer).toContainText('App tools: remember, change_note, read_memory, look_up, record_decision.')
   await expect(apiAnswer.getByTestId('token-cell')).toContainText('< $0.01')
   await apiAnswer.hover()
   await apiAnswer.getByRole('button', { name: 'What did Nova see?' }).last().click()

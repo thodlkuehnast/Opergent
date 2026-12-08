@@ -40,9 +40,9 @@ afterEach(async () => {
 
 describe('the tools of the app', () => {
   it('offers writing to the main room only outside of it', () => {
-    expect(toolsIn('main').map((t) => t.name)).toEqual(['remember', 'read_memory', 'look_up', 'record_decision'])
+    expect(toolsIn('main').map((t) => t.name)).toEqual(['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'])
     expect(toolsIn('research').map((t) => t.name)).toContain('post_to_main_room')
-    expect(appToolsFingerprint(toolsIn('main'))).toBe('2:look_up,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(toolsIn('main'))).toBe('2:change_note,look_up,read_memory,record_decision,remember')
     // Without tools nothing changes between versions: the session of a black box goes on.
     expect(appToolsFingerprint([])).toBe('1:')
   })
@@ -63,6 +63,29 @@ describe('the tools of the app', () => {
     expect(await remember.run({ memory: 'everywhere', note: 'x', reason: 'y' })).toMatchObject({ isError: true, text: expect.stringMatching(/^Invalid input: memory/) })
     expect(await remember.run({ memory: 'room', note: 'x', reason: 'y' })).toEqual({ isError: true, text: 'This room has no memory of its own. Use topic or personal instead.' })
     expect(await remember.run({ memory: 'topic', note: 'Use English.', reason: 'asked' })).toEqual({ isError: false, text: 'Noted in your memory for this topic.' })
+  })
+
+  it('changes and removes a note of its own with change_note', async () => {
+    const tools = toolsIn('main')
+    const change = find(tools, 'change_note')
+    expect(appToolSchema(change)).toMatchObject({
+      properties: { memory: { type: 'string', enum: ['personal', 'topic'] }, note: { type: 'string' }, text: { type: 'string' }, reason: { type: 'string' } },
+      required: ['memory', 'note', 'reason']
+    })
+    await find(tools, 'remember').run({ memory: 'topic', note: 'Use British English.', reason: 'asked' })
+    expect(await change.run({ memory: 'topic', note: 'British', text: 'Use American English.', reason: 'corrected' })).toEqual({
+      isError: false,
+      text: 'Changed the note in your memory for this topic.'
+    })
+    expect(await change.run({ memory: 'topic', note: 'British', reason: 'gone' })).toEqual({
+      isError: true,
+      text: 'No note in your memory for this topic contains “British”. Give a piece of it as it is written there; read_memory shows the memory in full.'
+    })
+    expect(await change.run({ memory: 'room', note: 'American', reason: 'y' })).toMatchObject({ isError: true, text: expect.stringMatching(/^Invalid input: memory/) })
+    expect(await change.run({ memory: 'topic', note: 'American', reason: 'not needed' })).toEqual({
+      isError: false,
+      text: 'Removed the note from your memory for this topic.'
+    })
   })
 
   it('writes notes, decisions and posts to the main room into the log with title, model and effort', async () => {
@@ -101,7 +124,7 @@ describe('the tools of the app', () => {
     const client = new Client({ name: 'test', version: '1.0.0' })
     await client.connect(clientSide)
     const listed = await client.listTools()
-    expect(listed.tools.map((t) => t.name)).toEqual(['remember', 'read_memory', 'look_up', 'record_decision', 'post_to_main_room'])
+    expect(listed.tools.map((t) => t.name)).toEqual(['remember', 'change_note', 'read_memory', 'look_up', 'record_decision', 'post_to_main_room'])
     const answer = await client.callTool({ name: 'record_decision', arguments: { text: 'Ship on Friday.' } })
     expect(answer).toMatchObject({ content: [{ type: 'text', text: 'Recorded as a decision of the topic. Every AI in the topic reads it from now on.' }], isError: false })
     expect((await store.readLog(topicId, 'research')).at(-1)).toMatchObject({ kind: 'memory', memory: { action: 'decision' }, text: 'Ship on Friday.' })
@@ -126,7 +149,7 @@ describe('inter-room work', () => {
     expect(toolsIn('research').map((t) => t.name)).not.toContain('post_to_room')
     expect(toolsIn('research', { ...target, rooms: [] }).map((t) => t.name)).not.toContain('post_to_room')
     expect(toolsIn('research', target).map((t) => t.name).at(-1)).toBe('post_to_room')
-    expect(appToolsFingerprint(toolsIn('research', target))).toBe('2:look_up,post_to_main_room,post_to_room,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(toolsIn('research', target))).toBe('2:change_note,look_up,post_to_main_room,post_to_room,read_memory,record_decision,remember')
   })
 
   it('finds the room by its name as an AI writes it, and names the rooms when it does not', async () => {
