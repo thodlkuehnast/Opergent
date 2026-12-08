@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import type { PermissionResult, PermissionUpdate, SDKRateLimitInfo } from '@anthropic-ai/claude-agent-sdk'
 import { ACCESS_LABELS, accessOf, isApiAccess, personaAccess } from '../../shared/agents'
@@ -58,6 +59,7 @@ import {
   type QueryFn
 } from './claude'
 import { isDeleteCommand, sandboxOptions, type SandboxCheck, type SandboxHost, type SandboxLaunch } from './wsl/launch'
+import type { LinuxPlace } from './wsl/paths'
 import {
   blackBoxSystemPrompt,
   buildBlackBoxPrompt,
@@ -90,6 +92,7 @@ import { activityFor, FILE_READ_TOOLS, FILE_WRITE_TOOLS, leavesWorkFolder, locke
 import { appToolsFingerprint, appToolsFor, isAppTool, type AppTool, type InterRoomTarget } from './apptools'
 import { ApiChatTurn, sessionWindow, type ChatProviderFactory } from './apichat/turn'
 import type { SupervisorCheck, SupervisorVerdict } from './supervisor'
+import { NO_SCRIPTS, readScripts, type ScriptPlace } from './scripts'
 
 /** How many log entries a turn reads to find the posts it has not seen. */
 const LOG_WINDOW = 2000
@@ -269,6 +272,8 @@ interface Run {
   texts: AppTexts
   /** Claude Code runs in the Claude sandbox for this turn. */
   sandboxed: boolean
+  /** In the sandbox: the work folder and home in Linux, and how its paths map onto those of the app. */
+  linux: LinuxPlace | null
   /** The AI searched the web or opened a web page in this turn. */
   searched: boolean
   /** Decisions of the supervisor on cards of the turn that are under way; a stop ends them. */
@@ -728,6 +733,7 @@ export class AgentEngine {
       leaving,
       leaveAfter: null,
       sandboxed: false,
+      linux: null,
       searched: false,
       checks: new Set()
     }
@@ -1067,6 +1073,7 @@ export class AgentEngine {
     const { persona } = run.target!
     const { workFolder, sections, appTools, blackBox } = setup
     run.sandboxed = false
+    run.linux = null
     const openai = persona.provider === 'openai'
     const apiChat = persona.mode === 'api-chat'
     // Codex and API chat keep the instructions a session started with; what changed since comes with the message.
@@ -1301,6 +1308,7 @@ export class AgentEngine {
         return { sessionId: params.resume, text: '', error, usage: null, tokens: null, apiKeySource: null, stopped: false }
       }
       sandbox = made
+      run.linux = made.place
     }
     const queryFn = await this.deps.loadQuery()
     const turn = new ClaudeTurn(
@@ -1726,6 +1734,8 @@ export class AgentEngine {
     try {
       const posts = await this.deps.store.readLog(run.topicId, run.roomId, 200).catch(() => [] as LogEntry[])
       const userPost = posts.findLast((e) => e.kind === 'message' && e.author === USER_AUTHOR)?.text ?? ''
+      const command = typeof ask.input.command === 'string' ? ask.input.command : ''
+      const scripts = isCommandTool(ask.toolName) && command ? await readScripts(ask.toolName, command, this.scriptPlace(run)) : NO_SCRIPTS
       const check: SupervisorCheck = {
         persona,
         topicTitle: topic.title,
@@ -1735,6 +1745,7 @@ export class AgentEngine {
         tool: ask.toolName,
         action,
         detail,
+        scripts,
         reason,
         userPost,
         aiText: [...run.blocks, run.current].join('\n\n').trim()
@@ -1749,6 +1760,20 @@ export class AgentEngine {
         run.live.activity = before
         this.emitTurn(run, true)
       }
+    }
+  }
+
+  /** Where the commands of a turn run, for the scripts that the supervisor reads. */
+  private scriptPlace(run: Run): ScriptPlace {
+    const { persona, topic } = run.target!
+    const linux = run.linux
+    return {
+      workFolder: topic.workFolder,
+      tempFolder: os.tmpdir(),
+      home: os.homedir(),
+      platform: process.platform,
+      ...(linux ? { linux: { cwd: linux.cwd, home: linux.home, toHost: (p: string) => linux.map.toHost(p) } } : {}),
+      locked: async (file) => (await this.deps.store.protectedFolderOf(file, persona)) !== null
     }
   }
 
