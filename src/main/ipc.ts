@@ -245,6 +245,10 @@ export function registerIpc(ctx: AppContext): void {
     ctx.engine.forgetTopic(topicId)
   })
   handle(CHANNELS.topicsParticipantData, (id) => ctx.store.participantData(str(id, 'ID')))
+  handle(CHANNELS.topicsFolders, (id) => ctx.store.topicFolders(str(id, 'ID')))
+  handle(CHANNELS.topicsOpenFolder, async (id, key) => {
+    await openPath(await ctx.store.topicFolderPath(str(id, 'ID'), str(key, 'folder')))
+  })
   handle(CHANNELS.topicsSuggestIcon, (subject) => ctx.archivist.suggestIcon(iconSubject(subject)))
 
   handle(CHANNELS.roomsList, (topicId) => ctx.store.listRooms(str(topicId, 'topic')))

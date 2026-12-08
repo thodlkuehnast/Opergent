@@ -2703,6 +2703,152 @@ textarea.editor-text:focus {
   opacity: 1;
 }
 
+/* In the overview Topics, the folders of each topic to the right of its card */
+.topic-cards {
+  --folders-width: 180px;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+}
+
+.topic-cards .card-wrap {
+  gap: 12px;
+}
+
+/* Delete stays in the lower right corner of the card, left of the folders. */
+.topic-cards .card-delete {
+  right: calc(var(--folders-width) + 12px + 12px);
+}
+
+.topic-folders {
+  flex: none;
+  width: var(--folders-width);
+  padding-top: 4px;
+  font-size: 13px;
+}
+
+.topic-folders-head {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.topic-folders ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topic-folders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  line-height: 1.35;
+}
+
+.topic-folder {
+  font: inherit;
+  text-align: left;
+}
+
+.topic-folder:disabled {
+  color: var(--text-faint);
+  cursor: default;
+  text-decoration: none;
+}
+
+.topic-folder-memories > span:first-child {
+  color: var(--text-muted);
+}
+
+/* The AIs, one after the other, below “Memories” */
+.topic-folder-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  width: 100%;
+  padding-left: 10px;
+}
+
+.topic-folder-names .former .topic-folder {
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------- the ⓘ and its box */
+
+.info-tip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 6px;
+  padding: 0;
+  border: 1px solid var(--text-faint);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font: italic 700 10px/1 Georgia, 'Times New Roman', serif;
+  cursor: help;
+}
+
+.info-tip:hover,
+.info-tip:focus-visible,
+.info-tip[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.info-tip-box {
+  position: fixed;
+  z-index: 70;
+  width: min(380px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
+  font-size: 12.5px;
+  line-height: 1.45;
+  outline: none;
+}
+
+.info-tip-box p {
+  margin: 0 0 4px;
+}
+
+.info-tip-title {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+.info-tip-box .path {
+  display: block;
+  font-size: 11.5px;
+}
+
+.info-tip-section {
+  display: block;
+  margin: 8px 0 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.info-tip-box code {
+  font-size: 11.5px;
+}
+
 /* --------------------------------------------------------------- what an AI saw */
 
 .dialog.wide {

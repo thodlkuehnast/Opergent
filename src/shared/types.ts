@@ -75,6 +75,23 @@ export interface MemoryFolder {
   path: string
 }
 
+/**
+ * A folder of a topic, for the overview Topics: its work folder, its folder in
+ * data with the rooms, logs and decisions, the memory of an AI for it, or its
+ * copy in the backup.
+ */
+export interface TopicFolder {
+  /** What opens it: work, data, memory:<persona> or backup. */
+  key: string
+  kind: 'work' | 'data' | 'memory' | 'backup'
+  /** The persona of a memory; empty for the others. */
+  personaId: string
+  /** The full path, as Explorer shows it. */
+  path: string
+  /** Whether the folder is there now. */
+  exists: boolean
+}
+
 export interface TopicInput {
   title: string
   description: string

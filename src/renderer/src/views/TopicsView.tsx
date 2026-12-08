@@ -4,6 +4,7 @@ import { api } from '../api'
 import { PersonaAvatars } from '../components/Avatar'
 import { DeleteDialog, topicDeleteText } from '../components/DeleteDialog'
 import { TopicDialog } from '../components/TopicDialog'
+import { TopicFolders } from '../components/TopicFolders'
 import { TopicIcon } from '../components/TopicIcon'
 import { useNotice } from '../components/Notices'
 
@@ -62,7 +63,7 @@ export function TopicsView({ personas, baseFolder, onOpen, onGoToPersonas }: Pro
           )}
         </div>
       )}
-      <div className="cards">
+      <div className="cards topic-cards">
         {topics?.map((topic) => (
           <div key={topic.id} className="card-wrap" data-testid="topic-card">
             <button className="card clickable" onClick={() => onOpen(topic.id)}>
@@ -82,6 +83,7 @@ export function TopicsView({ personas, baseFolder, onOpen, onGoToPersonas }: Pro
             >
               Delete
             </button>
+            <TopicFolders topic={topic} personas={personas} />
           </div>
         ))}
       </div>

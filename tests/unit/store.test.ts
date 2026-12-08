@@ -603,6 +603,52 @@ describe('memory', () => {
     await expect(store.memoryFolderPath('../kim', 'own')).rejects.toThrow()
   })
 
+  it('lists the folders of a topic for the overview, and opens only those that are there', async () => {
+    await store.createPersona(defaultPersonaInput('Mira'))
+    await store.createPersona(defaultPersonaInput('Kim'))
+    const website = await store.createTopic({ title: 'Website', description: '', participants: ['mira', 'kim'], workFolder: '' })
+    const data = path.join(base, 'data')
+    const memory = (id: string) => path.join(data, 'personas', id, 'memory', 'topics', website.id)
+    const backup = path.join(data, 'backup', 'topics', website.id)
+    const folders = async () => (await store.topicFolders(website.id)).map((f) => [f.key, f.kind, f.personaId, f.path, f.exists])
+    // The work folder, the folder in data, the memory of each AI for the topic, and its copy in the backup, which is not there yet
+    expect(await folders()).toEqual([
+      ['work', 'work', '', path.join(base, 'work', website.id), true],
+      ['data', 'data', '', path.join(data, 'topics', website.id), true],
+      ['memory:mira', 'memory', 'mira', memory('mira'), true],
+      ['memory:kim', 'memory', 'kim', memory('kim'), true],
+      ['backup', 'backup', '', backup, false]
+    ])
+    await expect(store.topicFolderPath(website.id, 'backup')).rejects.toThrow(/does not exist/)
+
+    // Kim leaves with a note in its memory: its memory stays in the list. The backup copies the topic.
+    await store.writeMemory(website.id, 'topic:kim', '# Kim in the topic Website\n\n- Short sentences.\n')
+    await store.updateTopic(website.id, { title: 'Website', description: '', participants: ['mira'], workFolder: '' })
+    await runBackup(store.layout)
+    expect((await store.topicFolders(website.id)).map((f) => [f.key, f.exists])).toEqual([
+      ['work', true],
+      ['data', true],
+      ['memory:mira', true],
+      ['memory:kim', true],
+      ['backup', true]
+    ])
+    expect(await store.topicFolderPath(website.id, 'memory:kim')).toBe(memory('kim'))
+    expect(await store.topicFolderPath(website.id, 'backup')).toBe(backup)
+
+    // Explorer opens a folder only by its key
+    await expect(store.topicFolderPath(website.id, 'memory:../../..')).rejects.toThrow(/Unknown folder/)
+    await expect(store.topicFolderPath(website.id, 'memory:lena')).rejects.toThrow(/Unknown folder/)
+    await expect(store.topicFolderPath(website.id, data)).rejects.toThrow(/Unknown folder/)
+    await expect(store.topicFolderPath('../x', 'work')).rejects.toThrow()
+    // A work folder that is gone does not open
+    await rm(path.join(base, 'work', website.id), { recursive: true })
+    await expect(store.topicFolderPath(website.id, 'work')).rejects.toThrow(/does not exist/)
+
+    // Once its data is deleted for good, Kim's memory is no longer a folder of the topic
+    await store.updateTopic(website.id, { title: 'Website', description: '', participants: ['mira'], workFolder: '', deleteData: ['kim'] })
+    expect((await store.topicFolders(website.id)).map((f) => f.key)).toEqual(['work', 'data', 'memory:mira', 'backup'])
+  })
+
   it('gives the memories the new name after a rename, unless their heading was changed by hand', async () => {
     await store.saveSettings({ userName: 'Alex' })
     const persona = await store.createPersona(defaultPersonaInput('Ast 01'))
