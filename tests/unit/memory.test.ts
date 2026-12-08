@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readHistory } from '../../src/main/store/history'
 import { fold, lookUpEntries, parseLookUp, parseWhen } from '../../src/main/store/lookup'
-import { addNote, corePath, keepLineEnds, noteDate } from '../../src/main/store/memory'
+import { addNote, changeNote, corePath, keepLineEnds, noteDate } from '../../src/main/store/memory'
 import { defaultPersonaInput } from '../../src/main/store/personas'
 import { saveSession, sessionPersonas } from '../../src/main/store/sessions'
 import { Store } from '../../src/main/store/store'
@@ -18,6 +18,45 @@ describe('notes in a memory file', () => {
     const second = addNote(first, 'ignored', 'Two lines:\nthe second one', '2026-12-02')
     expect(second).toBe('# Memory of Mira\n\n- 2026-12-01: Likes short answers.\n- 2026-12-02: Two lines:\n  the second one\n')
     expect(addNote('# Memory\n\nSome text.\r\n', 'x', 'New.', '2026-12-03')).toBe('# Memory\n\nSome text.\n\n- 2026-12-03: New.\n')
+  })
+
+  it('replaces the one note that contains a piece, in its place and with the new date', () => {
+    const memory = [
+      '# Mira in the topic Relaunch',
+      '',
+      '- 2026-12-01: In WSL there is python3.',
+      '- 2026-12-01: Open points:',
+      '  (1) the logo',
+      '  (2) the **texts**',
+      '- 2026-12-02: The client prefers blue.',
+      ''
+    ].join('\n')
+    const changed = changeNote(memory, 'in wsl there is', 'Commands run in Git Bash on Windows, without python3.', '2026-12-08')
+    expect(changed).toEqual({
+      text: memory.replace('- 2026-12-01: In WSL there is python3.', '- 2026-12-08: Commands run in Git Bash on Windows, without python3.'),
+      before: '2026-12-01: In WSL there is python3.'
+    })
+    // A note of several lines, found by a piece across its lines and without the marks of bold text; the new one has lines too.
+    expect(changeNote(memory, '(1) the logo (2) the texts', 'Open points:\n(1) the texts', '2026-12-08')).toEqual({
+      text: memory.replace('- 2026-12-01: Open points:\n  (1) the logo\n  (2) the **texts**', '- 2026-12-08: Open points:\n  (1) the texts'),
+      before: '2026-12-01: Open points:\n(1) the logo\n(2) the **texts**'
+    })
+    // The heading is no note, and a piece must fit exactly one note.
+    expect(changeNote(memory, 'Mira in the topic', 'x', '2026-12-08')).toEqual({ problem: 'none', count: 0 })
+    expect(changeNote(memory, '2026-12-01', 'x', '2026-12-08')).toEqual({ problem: 'several', count: 2 })
+    expect(changeNote(memory, ' a ', 'x', '2026-12-08')).toEqual({ problem: 'short', count: 0 })
+  })
+
+  it('removes a note without leaving two empty lines, also under the headings of the archivist', () => {
+    const memory = '# Memory of Mira\r\n\r\n### Work\r\n- Tables over lists.\r\n  - Also in mails.\r\n\r\n- Short answers.\r\n\r\n### People\r\nAlex is the client.\r\n'
+    expect(changeNote(memory, 'also in mails', null, '2026-12-08')).toEqual({
+      text: '# Memory of Mira\n\n### Work\n\n- Short answers.\n\n### People\nAlex is the client.\n',
+      before: 'Tables over lists.\n- Also in mails.'
+    })
+    expect(changeNote(memory, 'Alex is the client', null, '2026-12-08')).toMatchObject({
+      text: '# Memory of Mira\n\n### Work\n- Tables over lists.\n  - Also in mails.\n\n- Short answers.\n\n### People\n'
+    })
+    expect(changeNote('# Memory of Mira\n\n- 2026-12-01: Only note.\n', 'only note', null, '2026-12-08')).toMatchObject({ text: '# Memory of Mira\n' })
   })
 
   it('keeps the line ends of the file and finds the date of a time', () => {
@@ -118,6 +157,37 @@ describe('memories of the AIs', () => {
     // The heading the app wrote when Mira was invited comes first, as the text from before the history.
     const history = await readHistory(path.join(memoryDir('mira'), 'topics', topicId))
     expect(history.map((h) => `${h.author}: ${h.message}`)).toEqual(['Mira: Note: Alex said so', 'Opergent: Earlier changes'])
+  })
+
+  it('lets an AI change and remove notes of its own memories, with a commit and a log entry each', async () => {
+    await store.noteMemory(topicId, 'main', 'mira', 'topic', 'In WSL there is python3.', 'checked')
+    await store.noteMemory(topicId, 'main', 'mira', 'topic', 'Alex wants English texts.', 'Alex said so')
+    const changed = await store.changeMemoryNote(topicId, 'main', 'mira', 'topic', 'In WSL', 'Commands run in Git Bash.', 'the shell changed')
+    const file = path.join(memoryDir('mira'), 'topics', topicId, 'Memory.md')
+    expect(await readFile(file, 'utf8')).toMatch(/^# Mira in the topic Relaunch\n\n- \d{4}-\d{2}-\d{2}: Commands run in Git Bash\.\n- \d{4}-\d{2}-\d{2}: Alex wants English texts\.\n$/)
+    expect(changed).toMatchObject({ kind: 'memory', author: 'mira', authorTitle: 'Architect', memory: { action: 'note', target: 'topic', change: 'replace' } })
+    expect(changed.text).toMatch(/^Changed a note in the topic memory:\n\nCommands run in Git Bash\.\n\nBefore:\n\n> \d{4}-\d{2}-\d{2}: In WSL there is python3\.\n\nReason: the shell changed$/)
+    const removed = await store.changeMemoryNote(topicId, 'main', 'mira', 'topic', 'English texts', null, 'no longer true')
+    expect(await readFile(file, 'utf8')).toMatch(/^# Mira in the topic Relaunch\n\n- \d{4}-\d{2}-\d{2}: Commands run in Git Bash\.\n$/)
+    expect(removed).toMatchObject({ memory: { action: 'note', target: 'topic', change: 'remove' } })
+    expect(removed.text).toMatch(/^Removed a note from the topic memory:\n\n> \d{4}-\d{2}-\d{2}: Alex wants English texts\.\n\nReason: no longer true$/)
+    // The log keeps what kind of change it was.
+    expect((await store.readLog(topicId, 'main')).slice(-2).map((e) => e.memory)).toEqual([
+      { action: 'note', target: 'topic', change: 'replace' },
+      { action: 'note', target: 'topic', change: 'remove' }
+    ])
+    const history = await readHistory(path.join(memoryDir('mira'), 'topics', topicId))
+    expect(history.slice(0, 2).map((h) => `${h.author}: ${h.message}`)).toEqual(['Mira: Removed a note: no longer true', 'Mira: Changed a note: the shell changed'])
+    // Its own memory too; the memory of a room belongs to everyone in it, and a note must be found.
+    await store.noteMemory(topicId, 'research', 'mira', 'personal', 'Prefers tables.', 'seen twice')
+    await store.changeMemoryNote(topicId, 'research', 'mira', 'personal', 'tables', 'Prefers short lists.', 'asked again')
+    expect(await readFile(path.join(memoryDir('mira'), 'Memory.md'), 'utf8')).toContain(': Prefers short lists.')
+    await store.noteMemory(topicId, 'research', 'mira', 'room', 'Sources go in /sources.', 'agreed')
+    await expect(store.changeMemoryNote(topicId, 'research', 'mira', 'room', 'Sources', null, 'x')).rejects.toThrow(/belongs to everyone in it/)
+    await expect(store.changeMemoryNote(topicId, 'main', 'mira', 'topic', 'purple', null, 'x')).rejects.toThrow(
+      'No note in your memory for this topic contains “purple”. Give a piece of it as it is written there; read_memory shows the memory in full.'
+    )
+    await expect(store.changeMemoryNote(topicId, 'research', 'kim', 'topic', 'x', null, 'y')).rejects.toThrow(/no longer in this room/)
   })
 
   it('keeps the own memory in a history of its own, without the topics', async () => {

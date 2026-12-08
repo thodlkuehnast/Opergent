@@ -183,6 +183,7 @@ function toMemory(value: unknown): MemoryAction | null {
   const memory: MemoryAction = { action: v.action as MemoryAction['action'] }
   if (TARGETS.includes(v.target as MemoryTarget)) memory.target = v.target as MemoryAction['target']
   if (typeof v.owner === 'string' && v.owner) memory.owner = v.owner
+  if (v.change === 'replace' || v.change === 'remove') memory.change = v.change
   return memory
 }
 

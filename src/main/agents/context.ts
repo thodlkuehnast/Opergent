@@ -116,6 +116,7 @@ export function roomList(names: string[]): string {
 /** The tools of the app in the order the line about them names them. */
 const TOOL_USES: [string, TextKey][] = [
   ['remember', 'use.remember'],
+  ['change_note', 'use.change_note'],
   ['read_memory', 'use.read_memory'],
   ['look_up', 'use.look_up'],
   ['record_decision', 'use.record_decision'],

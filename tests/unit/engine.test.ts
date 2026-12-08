@@ -952,7 +952,7 @@ describe('tools of the app', () => {
     await post('what do you get')
     await idle()
     const answer = (await log()).filter((e) => e.kind === 'message' && e.author === 'mira').at(-1)
-    expect(answer?.text).toContain('App tools: remember, read_memory, look_up, record_decision. Message:')
+    expect(answer?.text).toContain('App tools: remember, change_note, read_memory, look_up, record_decision. Message:')
   })
 
   it('writes to the main room from another room without starting anyone there', async () => {
@@ -996,7 +996,7 @@ describe('what an AI saw', () => {
     expect(first.instructions.find((p) => p.title === 'Your persona')?.text).toContain('Architect')
     expect(first.prompt).toContain('Hello team!')
     expect(first.tools).toEqual(toolsFor('commands'))
-    expect(first.appTools).toEqual(['remember', 'read_memory', 'look_up', 'record_decision'])
+    expect(first.appTools).toEqual(['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'])
     expect(first.tokens).toEqual(answers[0].tokens)
     // The second turn goes on in the session and knows the first one.
     const second = await store.turnContext(topicId, 'main', answers[1].turn)
@@ -1162,11 +1162,11 @@ describe('inter-room work', () => {
     await company({ interRoom: false })
     await post('what do you get', 'chef')
     await idle()
-    expect((await messages('chef')).at(-1)).toContain('App tools: remember, read_memory, look_up, record_decision, post_to_main_room.')
+    expect((await messages('chef')).at(-1)).toContain('App tools: remember, change_note, read_memory, look_up, record_decision, post_to_main_room.')
     await store.updateTopic(topicId, { title: 'Company', description: '', participants: ['mira', 'lena', 'noah'], workFolder: '', interRoom: true })
     await post('what do you get', 'chef')
     await idle()
-    expect((await messages('chef')).at(-1)).toContain('App tools: remember, read_memory, look_up, record_decision, post_to_main_room, post_to_room.')
+    expect((await messages('chef')).at(-1)).toContain('App tools: remember, change_note, read_memory, look_up, record_decision, post_to_main_room, post_to_room.')
     // What Mira saw: the line about her other rooms comes with the tool.
     const answers = (await log('chef')).filter((e) => e.kind === 'message' && e.author === 'mira')
     const instructions = async (turn: string) => (await store.turnContext(topicId, 'chef', turn)).instructions.map((p) => p.text).join('\n')

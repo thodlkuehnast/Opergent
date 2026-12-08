@@ -65,7 +65,7 @@ const room: Room = {
   created: ''
 }
 
-const ALL_TOOLS = ['remember', 'read_memory', 'look_up', 'record_decision', 'post_to_main_room']
+const ALL_TOOLS = ['remember', 'change_note', 'read_memory', 'look_up', 'record_decision', 'post_to_main_room']
 
 function context(overrides: Partial<TurnContext> = {}): TurnContext {
   return {
@@ -262,8 +262,8 @@ describe('texts you change', () => {
     expect(remember.description).toBe('Notiere nur, was Alex entschieden hat.')
     expect((appToolSchema(remember).properties as Record<string, Record<string, unknown>>).reason.description).toBeUndefined()
     expect(changed.filter((t) => t.edited).map((t) => t.name)).toEqual(['remember'])
-    expect(appToolsFingerprint(own)).toBe('2:look_up,read_memory,record_decision,remember')
-    expect(appToolsFingerprint(changed)).toMatch(/^2:look_up,read_memory,record_decision,remember:[0-9a-f]{12}$/)
+    expect(appToolsFingerprint(own)).toBe('2:change_note,look_up,read_memory,record_decision,remember')
+    expect(appToolsFingerprint(changed)).toMatch(/^2:change_note,look_up,read_memory,record_decision,remember:[0-9a-f]{12}$/)
     expect(appToolsFingerprint(appToolsFor({ ...target, texts: edited({ 'tool.remember': 'Something else.' }) }))).not.toBe(appToolsFingerprint(changed))
   })
 
@@ -336,8 +336,8 @@ describe('the preview of the page Rules', () => {
       expect(post.values.intro).toMatchObject({ persona: 'Mira', room: 'Main room', topic: 'Website relaunch', user: 'The user', pass: '[PASS]' })
       expect(post.filled['participants.other']).toBe('- Kim: Checks drafts for gaps.')
       expect(post.filled['hint.handover']).toBe('Your turn: Kim handed over to you with @Name.')
-      expect(post.tools.map((t) => t.name)).toEqual(['remember', 'read_memory', 'look_up', 'record_decision'])
-      expect(post.tools[2].fields.find((f) => f.name === 'limit')?.description).toBe('How many posts at most; 20 when left out.')
+      expect(post.tools.map((t) => t.name)).toEqual(['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'])
+      expect(post.tools.find((t) => t.name === 'look_up')?.fields.find((f) => f.name === 'limit')?.description).toBe('How many posts at most; 20 when left out.')
       expect(post.budgets.find((b) => b.parts.includes('Your persona'))?.limit).toBe(2500)
       expect(post.message).toMatch(/^New posts in the room since your last turn, oldest first:/)
       const summary = await previewTexts(store, { ...request, kind: 'summary' })

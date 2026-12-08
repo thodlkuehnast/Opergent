@@ -263,15 +263,16 @@ Every persona that is not a black box also gets the tools of the app. They need 
 | Tool | What it does |
 | --- | --- |
 | `remember` | keeps a note with the date in its own memory, its memory for the topic or the memory of the room, if the room has one; with a short reason |
+| `change_note` | replaces a note of its own memory or its memory for the topic with a new text, or removes it, when it is outdated or wrong; with a short reason. The notes of the memory of a room stay |
 | `read_memory` | reads one of these memories, the decisions or a file of its memory core in full |
 | `look_up` | finds earlier posts of the room by words and time, also ones that are no longer in its session |
 | `record_decision` | records a decision of the topic in `DECISIONS.md` |
 | `post_to_main_room` | writes a post to the main room from another room; it starts no turns there |
 | `post_to_room` | only with **Inter-room work** on: writes a post to another room of the topic that the AI takes part in, the main room included, and starts a round there (see Inter-room work) |
 
-- An AI changes memories only through these tools, and only its own memory, its memory for the topic and the memory of the room it is in. Every AI of the topic may record decisions.
+- An AI changes memories only through these tools, and only its own memory, its memory for the topic and the memory of the room it is in. It changes or removes only notes of its own memory and its memory for the topic; the memory of a room belongs to everyone in it. Every AI of the topic may record decisions.
 - In Codex, the tools of the app are calls of their own, also for models such as GPT-6.2 Sol that otherwise call tools only from scripts. So they work without commands too: for a persona that may only talk, for the archivist and for the supervisor.
-- The chat shows a note as one line, such as “Mira noted in the topic memory”; a click shows the note and the reason. A recorded decision shows **Recorded a decision** and **📌 Decision**; a click on 📌 takes it out of the decisions, like a pinned post. A post written from another room shows **from # Room**.
+- The chat shows a note as one line, such as “Mira noted in the topic memory”; a click shows the note and the reason. A changed note shows “Mira changed a note in the topic memory” or “Mira removed a note from the topic memory”; a click shows the new text, the old one and the reason. A recorded decision shows **Recorded a decision** and **📌 Decision**; a click on 📌 takes it out of the decisions, like a pinned post. A post written from another room shows **from # Room**.
 - A memory that is open in the editor follows the notes of the AIs and the changes of the archivist.
 - **History:** every change to a memory or to the decisions, by an AI or by you in the editor, becomes a step in a local Git history next to the files, with the date, who changed it and why. It stays on this computer and is never pushed. Without Git on the computer the memories work the same, only without the history.
 

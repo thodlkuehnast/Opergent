@@ -221,7 +221,7 @@ export const TEXTS = {
   // ------------------------------------------------------------ tools of the app
   'tool.remember': tool(
     'Description',
-    'Keep a note in a memory, so that you still know it in later sessions. The note is added with the date at the end of the memory, and your memories are part of your instructions at every turn. Note what is worth knowing later, such as what the user decided or prefers, facts and open points: one thing per note, in a sentence or a few lines.'
+    'Keep a note in a memory, so that you still know it in later sessions. The note is added with the date at the end of the memory, and your memories are part of your instructions at every turn. Note what is worth knowing later, such as what the user decided or prefers, facts and open points: one thing per note, in a sentence or a few lines. When a note of yours is outdated or wrong, change it with change_note instead of adding a correction.'
   ),
   'tool.remember.memory': tool(
     'Field memory',
@@ -230,6 +230,22 @@ export const TEXTS = {
   'tool.remember.note': tool('Field note', 'The note.'),
   'tool.remember.reason': tool('Field reason', 'Why you keep it, in a few words. It goes into the history of the memory.'),
   'use.remember': tool('In How this room works', 'remember keeps a note in your memories'),
+
+  'tool.change_note': tool(
+    'Description',
+    'Change a note of yours that is outdated or wrong: replace it with a new text, or remove it when it no longer matters. Do this instead of adding a correction, so that your memory stays short and says nothing twice or against itself. The new text gets the date of today and takes the place of the old note; the old one stays in the history of the memory.'
+  ),
+  'tool.change_note.memory': tool(
+    'Field memory',
+    'Where the note is: personal is your own memory; topic is your memory for this topic. The memory of a room belongs to everyone in it; its notes stay.'
+  ),
+  'tool.change_note.note': tool(
+    'Field note',
+    'The note to change: a piece of it as it is written in the memory, such as its first words, that no other note contains.'
+  ),
+  'tool.change_note.text': tool('Field text', 'The new text of the note. Leave it out to remove the note.'),
+  'tool.change_note.reason': tool('Field reason', 'Why, in a few words. It goes into the history of the memory.'),
+  'use.change_note': tool('In How this room works', 'change_note replaces or removes a note of yours that is outdated'),
 
   'tool.read_memory': tool(
     'Description',
@@ -437,6 +453,14 @@ export const TEXT_WINDOWS: TextWindow[] = [
     keys: ['hint.reaction', 'hint.reactionN', 'hint.circle', 'hint.circleN', 'hint.handover', 'hint.summary', 'hint.lead', 'hint.leadLast']
   },
   toolWindow('remember', ['tool.remember', 'tool.remember.memory', 'tool.remember.note', 'tool.remember.reason', 'use.remember']),
+  toolWindow('change_note', [
+    'tool.change_note',
+    'tool.change_note.memory',
+    'tool.change_note.note',
+    'tool.change_note.text',
+    'tool.change_note.reason',
+    'use.change_note'
+  ]),
   toolWindow('read_memory', ['tool.read_memory', 'tool.read_memory.file', 'use.read_memory']),
   toolWindow('look_up', ['tool.look_up', 'tool.look_up.query', 'tool.look_up.from', 'tool.look_up.to', 'tool.look_up.limit', 'use.look_up']),
   toolWindow('record_decision', ['tool.record_decision', 'tool.record_decision.text', 'use.record_decision']),

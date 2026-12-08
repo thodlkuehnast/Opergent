@@ -337,7 +337,7 @@ describe('API chat in the room', () => {
     expect(requests[0]).toMatchObject({ provider: 'anthropic', apiKey: ANTHROPIC_KEY, model: 'claude-opus-5-5', effort: 'medium' })
     expect(requests[0].system).toContain('# Opergent chatroom')
     expect(requests[0].system).toContain('You work without files, commands or web access')
-    expect(requests[0].tools).toEqual(['remember', 'read_memory', 'look_up', 'record_decision'])
+    expect(requests[0].tools).toEqual(['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'])
 
     const record = await readSession(roomDir(), id)
     expect(record).toMatchObject({ mode: 'api-chat', access: 'anthropic-api', provider: 'anthropic' })
@@ -355,7 +355,7 @@ describe('API chat in the room', () => {
     expect(fakeAnswers((await readTranscript(roomDir(), id))!.items)).toHaveLength(2)
     // What it saw: the whole system prompt, no tools of an agent.
     const seen = await store.turnContext(topicId, 'main', first.turn!)
-    expect(seen).toMatchObject({ mode: 'system', tools: [], appTools: ['remember', 'read_memory', 'look_up', 'record_decision'], resumed: false })
+    expect(seen).toMatchObject({ mode: 'system', tools: [], appTools: ['remember', 'change_note', 'read_memory', 'look_up', 'record_decision'], resumed: false })
   })
 
   it('tells a session that goes on what changed in its instructions', async () => {
