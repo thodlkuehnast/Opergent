@@ -139,6 +139,8 @@ test('OpenAI personas: ChatGPT sign-in, Codex sandbox, approvals and limits', as
   await post('@Orion run a command')
   const card = page.locator('.approval-card')
   await expect(card).toContainText('echo hello')
+  // The top bar shows the mark of OpenAI for Orion at work
+  await expect(page.getByTestId('agents-status').getByRole('img', { name: 'Orion, OpenAI' })).toBeVisible()
   await expect(card).toContainText('Without a sandbox, commands need your approval.')
   await expect(card.getByRole('button', { name: 'Always allow for Orion' })).toBeVisible()
   await shot('19-codex-card')

@@ -363,11 +363,25 @@ test('Claude asks for approval, remembers “Always allow” and stops', async (
   const live = page.getByTestId('live-turn')
   await expect(live).toContainText('Working on it')
   await expect(page.getByTestId('agents-status')).toContainText('1 AI at work')
+  // Next to it the mark of the provider of each AI at work, which names the AI
+  await expect(page.getByTestId('agents-status').getByRole('img')).toHaveCount(1)
+  await expect(page.getByTestId('agents-status').getByRole('img', { name: 'Mira, Claude' })).toBeVisible()
+  // The green lamp also shines next to the room where the AI works, and in the overview next to its topic
+  await expect(page.locator('.room-item', { hasText: 'Design review' }).getByTestId('room-working')).toHaveAttribute('title', 'Mira is at work')
+  await expect(page.getByTestId('room-working')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Topics' }).click()
+  const topicLamp = page.getByTestId('topic-card').filter({ hasText: 'Website relaunch' }).getByTestId('topic-working')
+  await expect(topicLamp).toHaveAttribute('aria-label', 'Mira is at work')
+  await expect(page.getByTestId('topic-working')).toHaveCount(1)
+  await page.locator('.card', { hasText: 'Website relaunch' }).click()
+  await page.locator('.room-item', { hasText: 'Design review' }).click()
+  await expect(live).toContainText('Working on it')
   await shot('5-live')
   await page.getByTestId('agents-status').getByRole('button', { name: 'Stop all' }).click()
   await expect(chat(page).getByText('Mira was stopped.')).toBeVisible()
   await expect(live).toHaveCount(0)
   await expect(page.getByTestId('agents-status')).toHaveCount(0)
+  await expect(page.getByTestId('room-working')).toHaveCount(0)
 
   // A link in an answer shows where it leads before you click it
   await message.fill('share a link to the plan')

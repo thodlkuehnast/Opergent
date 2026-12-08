@@ -23,12 +23,13 @@ export function providerLabel(provider: Provider): string {
   return MARKS[provider].label
 }
 
-/** The mark alone, for a line of text. */
-export function ProviderMark({ provider, size = 12 }: { provider: Provider; size?: number }) {
+/** The mark alone, for a line of text; label says more than the name of the provider, e.g. who works through it. */
+export function ProviderMark({ provider, size = 12, label }: { provider: Provider; size?: number; label?: string }) {
   const mark = MARKS[provider]
+  const name = label ?? mark.label
   return (
-    <svg className="provider-mark" viewBox="0 0 24 24" width={size} height={size} role="img" aria-label={mark.label}>
-      <title>{mark.label}</title>
+    <svg className="provider-mark" viewBox="0 0 24 24" width={size} height={size} role="img" aria-label={name}>
+      <title>{name}</title>
       <circle cx="12" cy="12" r="12" style={{ fill: mark.color }} />
       <text x="12" y="12.5" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="700" style={{ fill: mark.letterColor }}>
         {mark.letter}

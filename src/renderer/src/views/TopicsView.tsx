@@ -6,6 +6,7 @@ import { DeleteDialog, topicDeleteText } from '../components/DeleteDialog'
 import { TopicDialog } from '../components/TopicDialog'
 import { TopicIcon } from '../components/TopicIcon'
 import { useNotice } from '../components/Notices'
+import { WorkingLamp } from '../components/WorkingLamp'
 
 interface Props {
   personas: Persona[]
@@ -69,6 +70,7 @@ export function TopicsView({ personas, baseFolder, onOpen, onGoToPersonas }: Pro
               <h3 className="topic-head">
                 <TopicIcon topic={topic} />
                 <span>{topic.title}</span>
+                <WorkingLamp topicId={topic.id} testId="topic-working" />
                 {topic.blackBox && <span className="badge">Black box</span>}
               </h3>
               <p>{topic.description || 'No description'}</p>
