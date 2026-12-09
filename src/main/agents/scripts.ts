@@ -10,9 +10,9 @@ import path from 'node:path'
 import { isInside } from '../store/fsutil'
 import { displayPath } from './tools'
 
-/** How many scripts of one command the supervisor gets, and how many characters of each. */
+/** How many scripts of one command the supervisor gets, and how many characters of each: enough for most scripts whole. */
 export const MAX_SCRIPTS = 3
-export const SCRIPT_CHARS = 12_000
+export const SCRIPT_CHARS = 50_000
 /** Bytes enough for SCRIPT_CHARS characters in UTF-8 or UTF-16. */
 const READ_BYTES = SCRIPT_CHARS * 4
 

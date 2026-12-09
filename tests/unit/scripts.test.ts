@@ -137,6 +137,14 @@ describe('reading the scripts', () => {
     expect(scripts[1].text).toHaveLength(SCRIPT_CHARS)
   })
 
+  it('reads a script of 42,000 characters whole, since it reads up to 50,000', async () => {
+    await writeFile(path.join(work, 'lock.py'), 'x = 1\n'.repeat(7_000))
+    const { scripts } = await readScripts('Bash', 'python lock.py', place)
+    expect(SCRIPT_CHARS).toBe(50_000)
+    expect(scripts[0]).toMatchObject({ path: 'lock.py', size: 42_000, cut: false })
+    expect(scripts[0].text).toHaveLength(42_000)
+  })
+
   it(`reads at most ${MAX_SCRIPTS} scripts of a command, each file once`, async () => {
     for (const name of ['a', 'b', 'c', 'd', 'e']) await writeFile(path.join(work, `${name}.sh`), `echo ${name}\n`)
     const result = await readScripts('Bash', 'bash a.sh; bash ./a.sh; bash b.sh; bash c.sh; bash d.sh; bash e.sh', place)
