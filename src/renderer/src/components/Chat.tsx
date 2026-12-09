@@ -506,6 +506,7 @@ function ApprovalCard({ turnId, request }: { turnId: string; request: ApprovalRe
     }
   }
   const sentence = request.supervisor?.sentence ?? ''
+  const why = request.supervisor?.why ?? ''
   const what = (
     <>
       <div className={sentence ? 'approval-what' : 'approval-title'}>Wants to {request.action}</div>
@@ -516,12 +517,17 @@ function ApprovalCard({ turnId, request }: { turnId: string; request: ApprovalRe
   return (
     <div className="approval-card" role="group" aria-label="Approval">
       {sentence ? (
-        // The supervisor sends it on: its sentence in plain words, the command under Details.
+        // The supervisor sends it on: its sentence in plain words and why, the command under Details.
         <>
           <div className="approval-from">Supervisor</div>
           <div className="approval-title" data-testid="supervisor-sentence">
             {sentence}
           </div>
+          {why && (
+            <div className="approval-why" data-testid="supervisor-why">
+              Why: {why}
+            </div>
+          )}
           <details className="approval-more">
             <summary>Details</summary>
             {what}

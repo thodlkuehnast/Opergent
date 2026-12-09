@@ -547,6 +547,8 @@ export interface ApprovalRequest {
 export interface SupervisorNote {
   /** Its one short sentence in plain words on what the AI wants to do; empty when it could not decide. */
   sentence: string
+  /** Why it sends the card to you, e.g. the rule that asks for it; empty when it could not decide. */
+  why: string
   /** Why it could not decide, e.g. no access to its model; empty when it decided. */
   problem: string
 }

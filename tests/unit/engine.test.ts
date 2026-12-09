@@ -412,7 +412,12 @@ describe('work freely and the supervisor', () => {
     expect(await approvals()).toEqual([])
     const decisions = await store.supervisorDecisions(10)
     expect(decisions.map((d) => d.text)).toEqual([
-      'Allowed for Mira: Mira wants to print a greeting.\n- Room “Main room” in “Website relaunch”\n- Run a command: echo hello'
+      [
+        'Allowed for Mira: Mira wants to print a greeting.',
+        '- Why: Your rules allow a command that only prints.',
+        '- Room “Main room” in “Website relaunch”',
+        '- Run a command: echo hello'
+      ].join('\n')
     ])
     expect(decisions[0]).toMatchObject({ author: 'supervisor', model: 'Claude Sonnet 5.5', effort: 'low', access: 'claude-subscription' })
     expect(decisions[0].tokens?.output).toBeGreaterThan(0)
@@ -429,12 +434,14 @@ describe('work freely and the supervisor', () => {
     await post('Please delete the file.')
     const turn = await card()
     const sentence = 'Mira wants to delete the file notes.txt in the work folder.'
-    expect(turn.approvals[0]).toMatchObject({ detail: 'rm notes.txt', supervisor: { sentence, problem: '' } })
-    expect(waiting[0].supervisor).toEqual({ sentence, problem: '' })
+    const why = 'Your rules do not allow deleting files without you.'
+    expect(turn.approvals[0]).toMatchObject({ detail: 'rm notes.txt', supervisor: { sentence, why, problem: '' } })
+    expect(waiting[0].supervisor).toEqual({ sentence, why, problem: '' })
     await engine.decide(turn.id, turn.approvals[0].id, 'deny')
     await idle()
-    expect(await approvals()).toEqual([`Mira asked to run a command: \`rm notes.txt\`\n\nThe supervisor asked you: ${sentence}\n\nDenied by Alex.`])
-    expect((await store.supervisorDecisions(10))[0].text).toContain(`Sent the card to you for Mira: ${sentence}`)
+    // The room keeps its sentence and why, its own log the same.
+    expect(await approvals()).toEqual([`Mira asked to run a command: \`rm notes.txt\`\n\nThe supervisor asked you: ${sentence}\n\nWhy: ${why}\n\nDenied by Alex.`])
+    expect((await store.supervisorDecisions(10))[0].text).toContain(`Sent the card to you for Mira: ${sentence}\n- Why: ${why}\n- Room`)
   })
 
   it('sends you the card when it cannot decide, or when there is no supervisor', async () => {
@@ -443,29 +450,37 @@ describe('work freely and the supervisor', () => {
     engine = withSupervisor()
     await post('Please run a command; the supervisor fails.')
     let turn = await card()
-    expect(turn.approvals[0].supervisor).toEqual({ sentence: '', problem: 'It gave no decision.' })
+    expect(turn.approvals[0].supervisor).toEqual({ sentence: '', why: '', problem: 'It gave no decision.' })
     await engine.decide(turn.id, turn.approvals[0].id, 'allow')
     await idle()
     expect((await approvals())[0]).toContain('The supervisor could not decide: It gave no decision.\n\nAllowed by Alex.')
     expect((await store.supervisorDecisions(10))[0].text).toMatch(/^Could not decide for Mira, so the card went to you: It gave no decision\./)
     // What it wrote instead goes to its own log only, not to the card or the room.
     expect((await store.supervisorDecisions(10))[0].text).toMatch(/\n- It wrote: “Done\.”$/)
+    expect((await store.supervisorDecisions(10))[0].text).not.toContain('- Why:')
     expect((await approvals())[0]).not.toContain('Done.')
     // A call of its tool without a sentence counts as no decision either, and says why.
     await post('Please run a command; the supervisor forgets the sentence.')
     turn = await card()
-    expect(turn.approvals[0].supervisor).toEqual({ sentence: '', problem: 'Its call of decide was refused: The sentence is missing.' })
+    expect(turn.approvals[0].supervisor).toEqual({ sentence: '', why: '', problem: 'Its call of decide was refused: The sentence is missing.' })
     await engine.decide(turn.id, turn.approvals[0].id, 'deny')
     await idle()
     expect((await store.supervisorDecisions(10))[0].text).toMatch(
       /^Could not decide for Mira, so the card went to you: Its call of decide was refused: The sentence is missing\.\n[\s\S]*\n- It wrote: “Done\.”$/
     )
+    // And so does a call without why: each decision says why.
+    await post('Please run a command; the supervisor forgets why.')
+    turn = await card()
+    expect(turn.approvals[0].supervisor).toEqual({ sentence: '', why: '', problem: 'Its call of decide was refused: The reason is missing.' })
+    await engine.decide(turn.id, turn.approvals[0].id, 'deny')
+    await idle()
+    expect((await store.supervisorDecisions(10))[0].text).toMatch(/^Could not decide for Mira, so the card went to you: Its call of decide was refused: The reason is missing\./)
     // An engine without a supervisor
     engine.shutdown()
     engine = makeEngine(1)
     await post('Please run a command.')
     turn = await card()
-    expect(turn.approvals[0].supervisor).toEqual({ sentence: '', problem: 'The supervisor is not available.' })
+    expect(turn.approvals[0].supervisor).toEqual({ sentence: '', why: '', problem: 'The supervisor is not available.' })
     await engine.decide(turn.id, turn.approvals[0].id, 'deny')
     await idle()
   })
@@ -484,16 +499,30 @@ describe('work freely and the supervisor', () => {
     expect((await store.supervisorDecisions(10))[0].text).toBe(
       [
         'Allowed for Mira: Mira wants to run the script tools/check.py, which deletes nothing.',
+        '- Why: Your rules allow a script that only looks.',
         '- Room “Main room” in “Website relaunch”',
         '- Run a command: python tools/check.py',
         '- It saw the script tools/check.py'
       ].join('\n')
     )
+    // A longer script it sees only in part: its log says how much.
+    const long = `print("all good")\n# ${'x'.repeat(13_000)}\n`
+    await writeFile(script, long)
+    await post('Please run the script tools/check.py.')
+    await idle()
+    const partly = (await store.supervisorDecisions(10))[0].text
+    expect(partly).toMatch(/\n- It saw only the first 12,000 characters of the script tools\/check\.py \(13,021 bytes in all\)$/)
+    expect(Buffer.byteLength(long)).toBe(13_021)
+    expect(partly).not.toContain('- It saw the script')
     // The same command with a script that now deletes: the card comes to you.
     await writeFile(script, 'import shutil\nshutil.rmtree("build")\n')
     await post('Please run the script tools/check.py.')
     let turn = await card()
-    expect(turn.approvals[0].supervisor).toEqual({ sentence: 'Mira wants to run the script tools/check.py, which deletes files.', problem: '' })
+    expect(turn.approvals[0].supervisor).toEqual({
+      sentence: 'Mira wants to run the script tools/check.py, which deletes files.',
+      why: 'The script deletes files, which your rules leave to you.',
+      problem: ''
+    })
     await engine.decide(turn.id, turn.approvals[0].id, 'deny')
     await idle()
     // A script it cannot see comes to you too, and its log says why.
@@ -540,6 +569,9 @@ describe('work freely and the supervisor', () => {
     expect(prompt).not.toContain('<scripts>')
     expect(supervisorSystemPrompt('- Ask me before git push.')).toMatch(/^You are the supervisor of Opergent[\s\S]*Rules of the user for your decisions:\n- Ask me before git push\.$/)
     expect(supervisorSystemPrompt('')).toContain('The user set no rules')
+    // It says why for every decision, in the language of your latest post.
+    expect(supervisorSystemPrompt('')).toContain('why: one or two short sentences on why you decided so')
+    expect(supervisorSystemPrompt('')).toContain('Write both in the language of the latest post of the user')
   })
 
   it('gives the supervisor the scripts of a command, which cannot end their part early', () => {
