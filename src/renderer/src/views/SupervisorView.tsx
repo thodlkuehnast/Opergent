@@ -96,7 +96,8 @@ export function SupervisorView({ personas }: { personas: Persona[] }) {
         The supervisor decides on the approval cards of the personas with “Supervisor approves” in place of you. It reads what the
         persona wants to do, why the app asks and your latest post in the room, and judges it by your rules: it allows what they allow,
         and sends anything else on to you as a card, with one short sentence in plain words on what the persona wants to do. Each
-        decision is a short turn of its model; they are listed here and counted on the page General.
+        time it says why: which of your rules allows it, or what sends the card to you. Each decision is a short turn of its model;
+        they are listed here with that reason and counted on the page General.
       </p>
       <div className="archivist-page">
         <div className="form-card" data-testid="supervisor-form">

@@ -262,7 +262,7 @@ function createEngine(store: Store): AgentEngine {
     // The archivist and the supervisor that belong to the same data folder.
     recap: (topicId, roomId, before) => (ctx ? ctx.archivist.recap(topicId, roomId, before) : Promise.resolve(null)),
     supervise: (check, signal) =>
-      ctx ? ctx.supervisor.check(check, signal) : Promise.resolve({ allow: false, sentence: '', problem: 'The app is starting.' })
+      ctx ? ctx.supervisor.check(check, signal) : Promise.resolve({ allow: false, sentence: '', why: '', problem: 'The app is starting.' })
   })
 }
 

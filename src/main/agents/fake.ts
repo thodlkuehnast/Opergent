@@ -52,11 +52,12 @@
 // "undo <key>", "shorten decision <n> of <key>", "clear <key>" and
 // "take your time".
 // As the supervisor it sends a command that deletes to you and allows the
-// rest; a script the command starts, it judges by the text the app adds: one
-// that deletes, or one the app could not read, goes to you. When your latest
-// post says "the supervisor is slow" it waits until it is stopped, with "the
-// supervisor fails" it gives no decision, and with "the supervisor forgets the
-// sentence" its decision has no sentence.
+// rest, each time with a reason; a script the command starts, it judges by the
+// text the app adds: one that deletes, or one the app could not read, goes to
+// you. When your latest post says "the supervisor is slow" it waits until it
+// is stopped, with "the supervisor fails" it gives no decision, with "the
+// supervisor forgets the sentence" its decision has no sentence, and with "the
+// supervisor forgets why" no reason.
 
 import { randomUUID } from 'node:crypto'
 import type {
@@ -174,19 +175,25 @@ export function fakeSupervisorUse(prompt: string): FakeToolUse {
   const what = /^What: (.+)$/m.exec(action)?.[1] ?? 'do something'
   const detail = action.split('\nDetail:\n')[1]?.trim() ?? ''
   const deletes = /^rm (\S+)/.exec(detail)
-  if (deletes) return { tool: 'decide', input: { allow: false, sentence: `${name} wants to delete the file ${deletes[1]} in the work folder.` } }
+  if (deletes) {
+    const sentence = `${name} wants to delete the file ${deletes[1]} in the work folder.`
+    return { tool: 'decide', input: { allow: false, sentence, why: 'Your rules do not allow deleting files without you.' } }
+  }
   const script = tagged(prompt, 'script')
   if (script) {
     const file = /^Path: (.+)$/m.exec(script)?.[1] ?? 'a script'
     if (/^Not read: /m.test(script)) {
-      return { tool: 'decide', input: { allow: false, sentence: `${name} wants to run ${file}, which the app could not read.` } }
+      const sentence = `${name} wants to run ${file}, which the app could not read.`
+      return { tool: 'decide', input: { allow: false, sentence, why: 'It is unclear what the script does.' } }
     }
     const removes = /\b(rm|rmtree|remove|unlink|Remove-Item)\b/.test(script.split('\n').slice(2).join('\n'))
     const sentence = `${name} wants to run the script ${file}, which ${removes ? 'deletes files' : 'deletes nothing'}.`
-    return { tool: 'decide', input: { allow: !removes, sentence } }
+    const why = removes ? 'The script deletes files, which your rules leave to you.' : 'Your rules allow a script that only looks.'
+    return { tool: 'decide', input: { allow: !removes, sentence, why } }
   }
-  const sentence = detail.startsWith('echo ') ? `${name} wants to print a greeting.` : `${name} wants to ${what}.`
-  return { tool: 'decide', input: { allow: true, sentence } }
+  const prints = detail.startsWith('echo ')
+  const sentence = prints ? `${name} wants to print a greeting.` : `${name} wants to ${what}.`
+  return { tool: 'decide', input: { allow: true, sentence, why: prints ? 'Your rules allow a command that only prints.' : 'Your rules allow it.' } }
 }
 
 /** The part of a message between <tag> and </tag>. */
@@ -494,6 +501,7 @@ export function createFakeQuery(config: FakeOptions = {}): QueryFn {
         if (!userPost.includes('the supervisor fails')) {
           const use = fakeSupervisorUse(text)
           if (userPost.includes('the supervisor forgets the sentence')) use.input = { ...use.input, sentence: ' ' }
+          if (userPost.includes('the supervisor forgets why')) use.input = { ...use.input, why: ' ' }
           const toolUseId = `toolu_${randomUUID()}`
           const name = `${APP_TOOL_PREFIX}${use.tool}`
           yield usage({ input: 300, cacheRead: 0, cacheWrite: 0 })

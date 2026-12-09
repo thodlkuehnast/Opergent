@@ -1702,7 +1702,7 @@ export class AgentEngine {
         return run.stopped ? stopped : { behavior: 'deny', message: 'The question was withdrawn.' }
       }
       if (verdict.allow) return { behavior: 'allow', updatedInput: ask.input }
-      supervisor = { sentence: verdict.sentence, problem: verdict.problem }
+      supervisor = { sentence: verdict.sentence, why: verdict.why, problem: verdict.problem }
     } else if (workFreely) {
       return { behavior: 'allow', updatedInput: ask.input }
     }
@@ -1725,7 +1725,7 @@ export class AgentEngine {
   /** The supervisor's decision on a card, while the turn shows that it checks. */
   private async supervise(run: Run, ask: PermissionAsk, reason: string): Promise<SupervisorVerdict> {
     const supervise = this.deps.supervise
-    if (!supervise) return { allow: false, sentence: '', problem: 'The supervisor is not available.' }
+    if (!supervise) return { allow: false, sentence: '', why: '', problem: 'The supervisor is not available.' }
     const { persona, topic, room } = run.target!
     const { action, detail } = summarizeTool(ask.toolName, ask.input, topic.workFolder)
     const controller = new AbortController()
@@ -1756,7 +1756,7 @@ export class AgentEngine {
       }
       return await supervise(check, controller.signal)
     } catch (err) {
-      return { allow: false, sentence: '', problem: errorText(err) }
+      return { allow: false, sentence: '', why: '', problem: errorText(err) }
     } finally {
       ask.signal.removeEventListener('abort', withdraw)
       run.checks.delete(controller)
@@ -1884,10 +1884,11 @@ export class AgentEngine {
     if (!target) return
     const by = (target.userName ? ` by ${target.userName}` : '') + (via === 'notification' ? ' from the Windows notification' : '')
     const asked = `${target.persona.name} asked to ${request.action}${request.detail ? `:${showDetail(request.detail)}` : '.'}`
-    const note = request.supervisor
-      ? request.supervisor.problem
-        ? `\n\nThe supervisor could not decide: ${request.supervisor.problem}`
-        : `\n\nThe supervisor asked you: ${request.supervisor.sentence}`
+    const supervisor = request.supervisor
+    const note = supervisor
+      ? supervisor.problem
+        ? `\n\nThe supervisor could not decide: ${supervisor.problem}`
+        : `\n\nThe supervisor asked you: ${supervisor.sentence}${supervisor.why ? `\n\nWhy: ${supervisor.why}` : ''}`
       : ''
     let result: string
     switch (outcome) {
