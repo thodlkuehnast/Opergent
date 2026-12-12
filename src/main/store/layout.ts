@@ -18,6 +18,8 @@ export interface Layout {
   /** The texts of the app you changed on the page Rules. */
   textsFile: string
   settingsFile: string
+  /** The last check for new models, under Settings → Models. */
+  modelsFile: string
   /** Your private folder, in data, so that it is out of reach of the AIs like everything there. */
   privateDir: string
   /** The daily copy of data, in data as well. */
@@ -41,6 +43,7 @@ export function layoutFor(base: string): Layout {
     rulesFile: path.join(data, 'GENERAL_RULES.md'),
     textsFile: path.join(data, 'APP_TEXTS.json'),
     settingsFile: path.join(data, 'settings.json'),
+    modelsFile: path.join(data, 'models.json'),
     privateDir: path.join(data, 'private'),
     backup: path.join(data, 'backup'),
     workRoot: path.join(root, 'work'),

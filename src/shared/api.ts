@@ -50,7 +50,7 @@ import type {
   VoiceStatus,
   VoiceText
 } from './types'
-import type { ModelInfo } from './models'
+import type { ModelCheck, ModelInfo } from './models'
 import type { SavedTexts, TextKey, TextPreview, TextPreviewRequest } from './texts'
 
 export type Unsubscribe = () => void
@@ -261,6 +261,10 @@ export interface OpergentApi {
   models: {
     /** The Anthropic models the saved API key reaches, from the Models API; null without a key or when Anthropic did not answer. */
     anthropic(): Promise<ModelInfo[] | null>
+    /** Asks Codex, the Models API of Anthropic (with a key) and npm anew, keeps the result and returns it; the lists of the model fields follow. */
+    check(): Promise<ModelCheck>
+    /** The last check; null before the first one. */
+    lastCheck(): Promise<ModelCheck | null>
   }
   codex: {
     /** Whether Codex is signed in with ChatGPT and its sandbox is ready. */
@@ -405,6 +409,8 @@ export const CHANNELS = {
   keysCheck: 'keys:check',
   keysRemove: 'keys:remove',
   modelsAnthropic: 'models:anthropic',
+  modelsCheck: 'models:check',
+  modelsLastCheck: 'models:last-check',
   codexStatus: 'codex:status',
   codexSignIn: 'codex:sign-in',
   codexCancelSignIn: 'codex:cancel-sign-in',

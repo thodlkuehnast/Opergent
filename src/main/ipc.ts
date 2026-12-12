@@ -4,6 +4,7 @@ import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEven
 import path from 'node:path'
 import { CHANNELS, type ClearMemoryOptions } from '../shared/api'
 import { isTextKey, TURN_KINDS, type TextKey, type TextPreviewRequest } from '../shared/texts'
+import type { ModelCheck } from '../shared/models'
 import { SUPERVISOR_DECISIONS_SHOWN } from '../shared/supervisor'
 import type { AppInfo, ApprovalChoice, FolderTarget, IconSubject, Provider, Topic } from '../shared/types'
 import type { LiveAnthropicModels } from './agents/apichat/models'
@@ -44,6 +45,8 @@ export interface AppContext {
   keys: ApiKeys
   /** The Anthropic models your API key reaches. */
   anthropicModels: LiveAnthropicModels
+  /** The check for new models under Settings → Models, and its last result. */
+  models: { check(): Promise<ModelCheck>; last(): Promise<ModelCheck | null> }
   /** Voice input: the speech models and the text of a recording. */
   voice: Voice
   window: BrowserWindow | null
@@ -395,6 +398,8 @@ export function registerIpc(ctx: AppContext): void {
     if (which === 'anthropic') ctx.anthropicModels.reset()
   })
   handle(CHANNELS.modelsAnthropic, () => ctx.anthropicModels.models())
+  handle(CHANNELS.modelsCheck, () => ctx.models.check())
+  handle(CHANNELS.modelsLastCheck, () => ctx.models.last())
   handle(CHANNELS.codexStatus, () => ctx.codex.status())
   handle(CHANNELS.codexSignIn, () => ctx.codex.startSignIn())
   handle(CHANNELS.codexCancelSignIn, () => ctx.codex.cancelSignIn())

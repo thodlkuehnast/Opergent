@@ -140,6 +140,24 @@ describe('the live list for the saved key', () => {
     expect(state.told).toEqual([first])
   })
 
+  it('asks anew for the check for new models, also within the half hour, and says when Anthropic does not answer', async () => {
+    const { state, list } = setup()
+    const first = await list.models()
+    state.entries = [entry('claude-a'), entry('claude-new')]
+    const fresh = await list.fresh()
+    expect(fresh?.map((m) => m.id)).toEqual(['claude-a', 'claude-new'])
+    expect(state.loads).toHaveLength(2)
+    expect(state.told).toEqual([first, fresh])
+    // The list it got holds for the model fields from then on.
+    expect(await list.models()).toBe(fresh)
+    state.fail = true
+    await expect(list.fresh()).rejects.toThrow('No answer')
+    state.fail = false
+    state.entries = []
+    await expect(list.fresh()).rejects.toThrow('Anthropic listed no models.')
+    expect(await setup(null).list.fresh()).toBeNull()
+  })
+
   it('forgets the list of the old key and drops an answer that comes after the key changed', async () => {
     const { state, list } = setup()
     await list.models()

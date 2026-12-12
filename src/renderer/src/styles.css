@@ -1154,6 +1154,26 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* The check for new models in Settings: each list and each program on a line of its own. */
+.model-check-result {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.model-check-result li {
+  margin-bottom: 6px;
+}
+
+.model-check-result .hint {
+  margin: 0;
+}
+
+.model-new {
+  font-weight: 600;
+  color: var(--accent);
+}
+
 /* The Claude sandbox in Settings: what it needs, each with a mark, and the steps of “Set up”. */
 .sandbox-needs,
 .setup-steps {
