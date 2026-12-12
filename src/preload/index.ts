@@ -166,7 +166,9 @@ const api: OpergentApi = {
     remove: (provider) => invoke(CHANNELS.keysRemove, provider)
   },
   models: {
-    anthropic: () => invoke(CHANNELS.modelsAnthropic)
+    anthropic: () => invoke(CHANNELS.modelsAnthropic),
+    check: () => invoke(CHANNELS.modelsCheck),
+    lastCheck: () => invoke(CHANNELS.modelsLastCheck)
   },
   voice: {
     status: () => invoke(CHANNELS.voiceStatus),

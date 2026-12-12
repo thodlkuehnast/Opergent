@@ -1623,6 +1623,77 @@ test('API keys in the settings, a persona on the key, the fallback and the cost'
   expect(pageErrors).toEqual([])
 })
 
+test('the check for new models: the lists anew, what is new or gone, and newer versions of Codex and Claude Code', async () => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const check = page.getByTestId('model-check')
+  const button = check.getByRole('button', { name: 'Check for new models' })
+  await expect(check).toContainText('The model fields of the personas, the archivist and the supervisor offer the OpenAI models that Codex lists')
+  await expect(check.locator('.model-check-result')).toHaveCount(0)
+
+  // The first check reads the lists anew and has nothing to compare them with yet
+  await button.click()
+  const openai = check.getByTestId('model-list-openai')
+  const claude = check.getByTestId('model-list-anthropic')
+  await expect(openai).toContainText(
+    'OpenAI, as Codex lists them: GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Terra, GPT-6 Luna, GPT-5.5 (older); under More models: Codex Review'
+  )
+  await expect(openai).toContainText('First check of this list: the next one says what is new.')
+  // Without an Anthropic API key, the app's own list of Claude models
+  await expect(claude).toContainText('Claude, from the app’s own list: Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, Claude Fable 5.2')
+  // npm has a newer Codex than the one of the app, and the same Claude Code
+  const codex = check.getByTestId('program-codex')
+  await expect(codex).toContainText('Codex 0.172.0 comes with the app; 0.999.0 is out.')
+  await expect(codex).toContainText(
+    'A new OpenAI model may need a newer Codex. The app works with the Codex it comes with; a newer one needs an update of Opergent.'
+  )
+  await expect(check.getByTestId('program-claude-code')).toHaveText(/^Claude Code \d+\.\d+\.\d+ comes with the app, the newest version\.$/)
+  await expect(check).toContainText('Last check:')
+
+  // The check is kept in data\models.json, with the lists the next one compares with
+  const file = path.join(base, 'data', 'models.json')
+  type Saved = { seen: { openai: { source: string; models: { id: string; name: string; efforts: string[]; defaultEffort: string }[] } } }
+  const saved = JSON.parse(await readFile(file, 'utf8')) as Saved
+  expect(saved.seen.openai.source).toBe('codex')
+  const ids = saved.seen.openai.models.map((m) => m.id)
+  expect(ids).toEqual(['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.5', 'codex-review'])
+
+  // As if the last check had found a model that is gone now, and not yet GPT-6.2 Astra
+  saved.seen.openai.models = [
+    ...saved.seen.openai.models.filter((m) => m.id !== 'gpt-6.2-astra'),
+    { id: 'gpt-6-astra', name: 'GPT-6 Astra', efforts: ['medium'], defaultEffort: 'medium' }
+  ]
+  await writeFile(file, JSON.stringify(saved))
+  await button.click()
+  await expect(openai.locator('.model-new')).toHaveText('New: GPT-6.2 Astra')
+  await expect(openai).toContainText('Gone: GPT-6 Astra')
+  await expect(claude).toContainText('Nothing new since the last check.')
+  await check.scrollIntoViewIfNeeded()
+  await shot('40-model-check')
+
+  // The page shows the last check again later
+  await page.getByRole('button', { name: 'Personas' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(openai.locator('.model-new')).toHaveText('New: GPT-6.2 Astra')
+
+  // The model fields offer the lists of the check: Kim works with Codex
+  await page.getByRole('button', { name: 'Personas' }).click()
+  await page.locator('.list-item', { hasText: 'Kim' }).click()
+  const model = page.getByLabel('Model', { exact: true })
+  await expect(model).toHaveValue('gpt-6.2-sol')
+  await expect(model.locator('option')).toHaveText([
+    'GPT-6.2 Sol',
+    'GPT-6.2 Astra',
+    'GPT-6.1 Terra',
+    'GPT-6 Luna',
+    'GPT-5.5 (older)',
+    'Codex Review',
+    'Other model…'
+  ])
+  await expect(model.locator('optgroup[label="More models"] option')).toHaveText(['Codex Review'])
+
+  expect(pageErrors).toEqual([])
+})
+
 test('the page of the app gets no rights of a browser', async () => {
   type Page = {
     Notification: { requestPermission(): Promise<string> }

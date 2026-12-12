@@ -64,7 +64,7 @@ export class CodexAccount {
   private error = ''
   private last: CodexStatus | null = null
   private modelList: { at: number; models: ModelInfo[] } | null = null
-  private loadingModels: Promise<ModelInfo[] | null> | null = null
+  private loadingModels: Promise<ModelInfo[]> | null = null
   private mxcAnswer: boolean | null = null
   private checkingMxc: Promise<boolean> | null = null
 
@@ -74,30 +74,41 @@ export class CodexAccount {
   async models(): Promise<ModelInfo[] | null> {
     if (!this.deps.spawn) return null
     if (this.modelList && Date.now() - this.modelList.at < MODELS_TTL_MS) return this.modelList.models
-    this.loadingModels ??= this.loadModels().finally(() => (this.loadingModels = null))
-    return this.loadingModels
-  }
-
-  private async loadModels(): Promise<ModelInfo[] | null> {
     try {
-      const entries = await this.withCodex(async (client) => {
-        const all: unknown[] = []
-        let cursor: string | null = null
-        do {
-          const page: { data?: unknown[]; nextCursor?: string | null } = await client.request('model/list', { cursor, includeHidden: true })
-          all.push(...(page.data ?? []))
-          cursor = page.nextCursor ?? null
-        } while (cursor && all.length < 500)
-        return all
-      })
-      const models = codexModels(entries)
-      if (!models.length) return this.modelList?.models ?? null
-      this.modelList = { at: Date.now(), models }
-      this.deps.onModels?.(models)
-      return models
+      return await this.loadModels()
     } catch {
       return this.modelList?.models ?? null
     }
+  }
+
+  /** Codex's list anew, also within the half hour, for the check for new models; throws when Codex is missing or does not answer. */
+  async freshModels(): Promise<ModelInfo[]> {
+    if (!this.deps.spawn) throw new Error('Codex is missing.')
+    return this.loadModels()
+  }
+
+  /** Asks Codex, once for callers at the same time; throws when it does not answer or lists no model. */
+  private loadModels(): Promise<ModelInfo[]> {
+    this.loadingModels ??= this.askModels().finally(() => (this.loadingModels = null))
+    return this.loadingModels
+  }
+
+  private async askModels(): Promise<ModelInfo[]> {
+    const entries = await this.withCodex(async (client) => {
+      const all: unknown[] = []
+      let cursor: string | null = null
+      do {
+        const page: { data?: unknown[]; nextCursor?: string | null } = await client.request('model/list', { cursor, includeHidden: true })
+        all.push(...(page.data ?? []))
+        cursor = page.nextCursor ?? null
+      } while (cursor && all.length < 500)
+      return all
+    })
+    const models = codexModels(entries)
+    if (!models.length) throw new Error('Codex listed no models.')
+    this.modelList = { at: Date.now(), models }
+    this.deps.onModels?.(models)
+    return models
   }
 
   /**

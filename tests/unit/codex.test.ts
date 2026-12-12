@@ -413,5 +413,15 @@ describe('Codex models', () => {
     await acc.signOut()
     await acc.models()
     expect(told).toHaveLength(2)
+    // The check for new models asks anew within the half hour, and the list it gets holds from then on.
+    const fresh = await acc.freshModels()
+    expect(fresh.map((m) => m.id)).toContain('gpt-6.2-astra')
+    expect(told).toHaveLength(3)
+    expect(await acc.models()).toBe(fresh)
+  })
+
+  it('says why the check for new models gets no list from Codex', async () => {
+    const missing = new CodexAccount({ spawn: null, env: () => ({}), cwd: '/tmp', version: '0', platform: 'linux', openUrl: async () => undefined, onChange: () => undefined })
+    await expect(missing.freshModels()).rejects.toThrow('Codex is missing.')
   })
 })

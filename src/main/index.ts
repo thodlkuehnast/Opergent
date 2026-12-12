@@ -19,6 +19,7 @@ import { spawnCodexProcess, type SpawnCodex } from './agents/codex/rpc'
 import { anthropicChat, listAnthropicModels } from './agents/apichat/anthropic'
 import { createFakeChat, fakeAnthropicModelList } from './agents/apichat/fake'
 import { LiveAnthropicModels } from './agents/apichat/models'
+import { bundledCodexVersion, checkModels, CODEX_PACKAGE, lastModelCheck, npmLatest } from './agents/modelCheck'
 import { openaiChat } from './agents/apichat/openai'
 import type { ChatProviderFactory } from './agents/apichat/turn'
 import { Archivist, editorChange } from './agents/archivist'
@@ -164,6 +165,11 @@ const codexPlatform: NodeJS.Platform = fake && process.env.OPERGENT_FAKE_WINDOWS
 
 // Your API keys: in the Windows Credential Manager, checked with the provider. The tests keep them in memory.
 const apiKeys = fake ? new ApiKeys(memoryVault(), fakeKeyChecker) : new ApiKeys(systemVault(), httpKeyChecker((url, init) => net.fetch(String(url), init)))
+
+/** The stand-in of npm in the tests: a newer Codex than the one of the app, and the same Claude Code. */
+async function fakeNpmLatest(name: string): Promise<Record<string, unknown>> {
+  return name === CODEX_PACKAGE ? { version: '0.999.0' } : { claudeCodeVersion: bundledClaudeVersion() }
+}
 
 // The Anthropic models your key reaches; names in the chat and the log follow this list too.
 const anthropicModels = new LiveAnthropicModels({
@@ -501,6 +507,17 @@ async function start(): Promise<void> {
     codex,
     keys: apiKeys,
     anthropicModels,
+    models: {
+      check: () =>
+        checkModels({
+          codexModels: () => codex.freshModels(),
+          anthropicModels: () => anthropicModels.fresh(),
+          installed: () => ({ codex: bundledCodexVersion(), claudeCode: bundledClaudeVersion() }),
+          npmLatest: (name) => (fake ? fakeNpmLatest(name) : npmLatest((url, init) => net.fetch(url, init), name)),
+          file: ctx!.store.layout.modelsFile
+        }),
+      last: () => lastModelCheck(ctx!.store.layout.modelsFile)
+    },
     voice,
     window: null,
     watcher,

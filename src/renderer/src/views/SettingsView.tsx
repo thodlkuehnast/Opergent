@@ -15,6 +15,7 @@ import type {
   VoiceChoice
 } from '../../../shared/types'
 import { fileSize } from '../../../shared/labels'
+import { isNewerVersion, setLiveModels, type ModelCheck, type ModelInfo, type ModelSource, type ProgramCheck } from '../../../shared/models'
 import { api } from '../api'
 import { Confirm } from '../components/Confirm'
 import { useNotice } from '../components/Notices'
@@ -128,6 +129,9 @@ export function SettingsView({ info, onInfo }: Props) {
         <div className="form-section">API keys</div>
         <ApiKeysSection />
 
+        <div className="form-section">Models</div>
+        <ModelsSection />
+
         <div className="form-section">Voice input</div>
         <VoiceSection />
 
@@ -188,6 +192,120 @@ export function SettingsView({ info, onInfo }: Props) {
 }
 
 const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
+
+const PROVIDER_NAMES: Record<Provider, string> = { openai: 'OpenAI', anthropic: 'Claude' }
+
+const SOURCE_LABELS: Record<ModelSource, string> = {
+  codex: 'as Codex lists them',
+  'anthropic-api': 'as the Models API of Anthropic lists them for your key',
+  app: 'from the app’s own list'
+}
+
+const names = (models: ModelInfo[]) => models.map((m) => m.name).join(', ')
+
+/**
+ * The check for new models: it asks Codex, the Models API of Anthropic (with
+ * a key) and npm anew, and says what is new since the last check and whether a
+ * newer Codex or Claude Code is out. The model fields follow the new lists.
+ */
+function ModelsSection() {
+  const notice = useNotice()
+  const [check, setCheck] = useState<ModelCheck | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    api.models
+      .lastCheck()
+      .then((last) => current && setCheck((shown) => shown ?? last))
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [])
+
+  const run = async () => {
+    setBusy(true)
+    try {
+      const result = await api.models.check()
+      // From now on every model field offers the new lists, or the app's own list where there is none.
+      for (const list of result.lists) setLiveModels(list.provider, list.source === 'app' ? null : list.models)
+      setCheck(result)
+    } catch (err) {
+      notice.error(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div data-testid="model-check">
+      <p className="hint" style={{ marginTop: 0 }}>
+        The model fields of the personas, the archivist and the supervisor offer the OpenAI models that Codex lists, and the Claude models
+        that the Models API of Anthropic lists for your API key; without a key, the app’s own list of Claude models. The app asks anew when
+        a form opens and its list is older than half an hour. The check asks at once, says what is new or gone since the last check, and
+        asks npm whether a newer Codex or Claude Code is out, since a new OpenAI model may need a newer Codex.
+      </p>
+      <div className="settings-row">
+        <button className="btn small" onClick={() => void run()} disabled={busy}>
+          {busy ? 'Checking …' : 'Check for new models'}
+        </button>
+        {check && <span className="hint">Last check: {dateTime.format(new Date(check.at))}</span>}
+      </div>
+      {check && (
+        <ul className="model-check-result">
+          {check.lists.map((list) => {
+            const shown = list.models.filter((m) => !m.more)
+            const more = list.models.filter((m) => m.more)
+            return (
+              <li key={list.provider} data-testid={`model-list-${list.provider}`}>
+                <div>
+                  <strong>{PROVIDER_NAMES[list.provider]}</strong>, {SOURCE_LABELS[list.source]}: {names(shown)}
+                  {more.length > 0 && `; under More models: ${names(more)}`}
+                </div>
+                {list.problem ? (
+                  <div className="hint">Not read anew: {list.problem}</div>
+                ) : !list.compared ? (
+                  <div className="hint">First check of this list: the next one says what is new.</div>
+                ) : list.added.length || list.removed.length ? (
+                  <>
+                    {list.added.length > 0 && <div className="model-new">New: {names(list.added)}</div>}
+                    {list.removed.length > 0 && <div>Gone: {names(list.removed)}</div>}
+                  </>
+                ) : (
+                  <div className="hint">Nothing new since the last check.</div>
+                )}
+              </li>
+            )
+          })}
+          {check.programs.map((program) => (
+            <ProgramLine key={program.name} program={program} />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** The version of Codex or Claude Code that comes with the app, and whether a newer one is out. */
+function ProgramLine({ program }: { program: ProgramCheck }) {
+  const newer = isNewerVersion(program.latest, program.installed)
+  const id = program.name === 'Codex' ? 'codex' : 'claude-code'
+  return (
+    <li data-testid={`program-${id}`}>
+      <div>
+        <strong>{program.name}</strong> {program.installed || '(version unknown)'} comes with the app
+        {!program.latest ? '; npm did not answer.' : newer ? `; ${program.latest} is out.` : ', the newest version.'}
+      </div>
+      {newer && (
+        <div className="hint">
+          {program.name === 'Codex' && 'A new OpenAI model may need a newer Codex. '}
+          The app works with the {program.name} it comes with; a newer one needs an update of Opergent.
+        </div>
+      )}
+    </li>
+  )
+}
 
 /**
  * The copies of the chat that earlier versions of the app wrote into the work

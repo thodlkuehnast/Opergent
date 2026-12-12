@@ -38,6 +38,56 @@ export const MODELS: Record<Provider, ModelInfo[]> = {
   ]
 }
 
+/** Where the models of a list in the check for new models come from. */
+export type ModelSource = 'codex' | 'anthropic-api' | 'app'
+
+/** What the check for new models found for one provider. */
+export interface ModelCheckList {
+  provider: Provider
+  /** Codex, the Models API of Anthropic for your key, or the app's own list. */
+  source: ModelSource
+  /** The models the model fields offer now. */
+  models: ModelInfo[]
+  /** Whether an earlier check read the same list, from the same source, to compare it with. */
+  compared: boolean
+  /** Models that the last check of the same list did not have. */
+  added: ModelInfo[]
+  /** Models of the last check of the same list that are gone now. */
+  removed: ModelInfo[]
+  /** Why the list could not be read anew, e.g. that Codex did not answer; empty when it could. */
+  problem: string
+}
+
+/** A program that comes with the app and brings its own knowledge of the models. */
+export interface ProgramCheck {
+  name: 'Codex' | 'Claude Code'
+  /** The version that comes with the app; empty when the app cannot read it. */
+  installed: string
+  /** The newest version on npm; empty when npm did not answer. */
+  latest: string
+}
+
+/** The check for new models under Settings → Models. */
+export interface ModelCheck {
+  /** When it ran, as a local time. */
+  at: string
+  lists: ModelCheckList[]
+  programs: ProgramCheck[]
+}
+
+/** Whether a version such as 0.177.3 is newer than another one; false when either is not of that form. */
+export function isNewerVersion(version: string, than: string): boolean {
+  const parts = (v: string) => (/^\d+(\.\d+)*$/.test(v) ? v.split('.').map(Number) : null)
+  const a = parts(version)
+  const b = parts(than)
+  if (!a || !b) return false
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0)
+    if (diff) return diff > 0
+  }
+  return false
+}
+
 export const DEFAULT_MODEL: Record<Provider, string> = {
   anthropic: 'claude-opus-5-5',
   openai: 'gpt-6.2-sol'
@@ -48,6 +98,11 @@ const live: Record<Provider, ModelInfo[]> = { anthropic: [], openai: [] }
 /** The models Codex or the Models API of Anthropic reported; null or an empty list goes back to the list above. */
 export function setLiveModels(provider: Provider, models: ModelInfo[] | null): void {
   live[provider] = models ?? []
+}
+
+/** The list Codex or the Models API of Anthropic reported; null while the app's own list holds. */
+export function liveModels(provider: Provider): ModelInfo[] | null {
+  return live[provider].length ? live[provider] : null
 }
 
 export function modelsFor(provider: Provider): ModelInfo[] {

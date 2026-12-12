@@ -93,21 +93,34 @@ export class LiveAnthropicModels {
     this.deps.onModels(null)
   }
 
-  private async load(): Promise<ModelInfo[] | null> {
+  /**
+   * The list of the saved key anew, also within the half hour, for the check
+   * for new models; null without a key. Throws when Anthropic does not answer
+   * or lists no model.
+   */
+  async fresh(): Promise<ModelInfo[] | null> {
     const generation = this.generation
+    const key = await this.deps.key()
+    if (!key) return null
+    const models = anthropicModels(await this.deps.load(key))
+    // The key changed while the app asked: the answer belongs to the old key.
+    if (generation !== this.generation) throw new Error(KEY_CHANGED)
+    if (!models.length) throw new Error('Anthropic listed no models.')
+    this.list = { at: Date.now(), models }
+    this.deps.onModels(models)
+    return models
+  }
+
+  private async load(): Promise<ModelInfo[] | null> {
     try {
-      const key = await this.deps.key()
-      if (!key) return null
-      const models = anthropicModels(await this.deps.load(key))
-      // The key changed while the app asked: the answer belongs to the old key.
-      if (generation !== this.generation) return null
-      if (!models.length) return this.list?.models ?? null
-      this.list = { at: Date.now(), models }
-      this.deps.onModels(models)
-      return models
+      return await this.fresh()
     } catch (err) {
-      console.warn('Could not load the list of Anthropic models:', err instanceof Error ? err.message : err)
+      const text = err instanceof Error ? err.message : String(err)
+      if (text === KEY_CHANGED) return null
+      console.warn('Could not load the list of Anthropic models:', text)
       return this.list?.models ?? null
     }
   }
 }
+
+const KEY_CHANGED = 'The API key changed while the app asked Anthropic.'
