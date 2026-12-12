@@ -1642,7 +1642,8 @@ test('the check for new models: the lists anew, what is new or gone, and newer v
   await expect(claude).toContainText('Claude, from the app’s own list: Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, Claude Fable 5.2')
   // npm has a newer Codex than the one of the app, and the same Claude Code
   const codex = check.getByTestId('program-codex')
-  await expect(codex).toContainText('Codex 0.172.0 comes with the app; 0.999.0 is out.')
+  const codexPackage = JSON.parse(await readFile(path.join('node_modules', '@openai', 'codex', 'package.json'), 'utf8')) as { version: string }
+  await expect(codex).toContainText(`Codex ${codexPackage.version} comes with the app; 0.999.0 is out.`)
   await expect(codex).toContainText(
     'A new OpenAI model may need a newer Codex. The app works with the Codex it comes with; a newer one needs an update of Opergent.'
   )
