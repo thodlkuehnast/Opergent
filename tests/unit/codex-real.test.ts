@@ -261,14 +261,16 @@ describe.skipIf(!enabled)('Codex turn with the real program', { timeout: 30_000 
     expect(offered(JSON.parse(bodies.at(-1)!) as Body).some((t) => t.name === 'remember')).toBe(true)
   })
 
-  // GPT-6.2 Sol and other new models of OpenAI call tools in Codex only from scripts (code mode),
-  // which need commands. The tools of the app must reach them also without: the supervisor
+  // GPT-6.2 Sol, GPT-6.3 Astra and other new models of OpenAI call tools in Codex only from scripts
+  // (code mode), which need commands. The tools of the app must reach them also without: the supervisor
   // decides with them, the archivist keeps the memories, a persona that may only talk remembers.
   it.each([
-    ['the supervisor and the archivist', CODEX_SETUP, { base: 'You are the supervisor.' }],
-    ['a persona that may only talk', codexSetup(persona({ rights: 'talk' }), false), { developer: 'PERSONA-PROMPT' }],
-    ['a persona with commands in the sandbox', codexSetup(persona(), false), { developer: 'PERSONA-PROMPT' }]
-  ] as const)('gives GPT-6.2 Sol the tools of the app as calls of their own: %s', async (_who, setup, instructions) => {
+    ['GPT-6.2 Sol', 'the supervisor and the archivist', 'gpt-6.2-sol', CODEX_SETUP, { base: 'You are the supervisor.' }],
+    ['GPT-6.2 Sol', 'a persona that may only talk', 'gpt-6.2-sol', codexSetup(persona({ rights: 'talk' }), false), { developer: 'PERSONA-PROMPT' }],
+    ['GPT-6.2 Sol', 'a persona with commands in the sandbox', 'gpt-6.2-sol', codexSetup(persona(), false), { developer: 'PERSONA-PROMPT' }],
+    ['GPT-6.3 Astra', 'the supervisor and the archivist', 'gpt-6.3-astra', CODEX_SETUP, { base: 'You are the supervisor.' }],
+    ['GPT-6.3 Astra', 'a persona with commands in the sandbox', 'gpt-6.3-astra', codexSetup(persona(), false), { developer: 'PERSONA-PROMPT' }]
+  ] as const)('gives %s the tools of the app as calls of their own: %s', async (_name, _who, model, setup, instructions) => {
     const calls: unknown[] = []
     const decide: AppTool = {
       name: 'decide',
@@ -288,7 +290,7 @@ describe.skipIf(!enabled)('Codex turn with the real program', { timeout: 30_000 
       if (last?.type !== 'function_call_output') callOffered(body, send, `d${n}`, 'decide', { choice: 'yes' })
       else say(send, `m${n}`, 'Done.')
     }
-    const { codexTurn } = turn({ model: 'gpt-6.2-sol', setup, instructions, appTools: [decide] })
+    const { codexTurn } = turn({ model, setup, instructions, appTools: [decide] })
     const result = await codexTurn.run()
     expect(result.error).toBeNull()
     expect(offers[0].map((t) => (t.namespace ? `${t.namespace}.${t.name}` : t.name))).toContain('opergent.decide')
@@ -325,6 +327,32 @@ describe.skipIf(!enabled)('Codex turn with the real program', { timeout: 30_000 
     expect(again.error).toBeNull()
     expect(outputs[1]).toContain('OWN-CONTENT')
     expect(outputs[1]).not.toContain('SECRET-CONTENT')
+  })
+
+  // Since 0.175, Codex can have a model of its own review such a request; the app keeps it, for you or the supervisor.
+  it('asks the app when a command in the sandbox wants to run outside it', async () => {
+    let n = 0
+    respond = (_body, send) => {
+      n++
+      if (n === 1) {
+        callTool(send, 'e1', 'exec_command', {
+          cmd: 'touch ../escalated.txt',
+          sandbox_permissions: 'require_escalated',
+          justification: 'May I create a file next to the work folder?'
+        })
+      } else say(send, `m-e${n}`, 'Understood.')
+    }
+    const { codexTurn, seen } = turn({})
+    const result = await codexTurn.run()
+    expect(result.error).toBeNull()
+    expect(seen.asked).toHaveLength(1)
+    expect(seen.asked[0]).toMatchObject({
+      toolName: 'Bash',
+      input: { command: 'touch ../escalated.txt' },
+      decisionReason: 'May I create a file next to the work folder?'
+    })
+    // Denied: the command did not run.
+    expect(existsSync(path.join(dir, 'escalated.txt'))).toBe(false)
   })
 
   it('gives a black box only its name', async () => {

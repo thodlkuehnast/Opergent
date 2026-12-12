@@ -48,6 +48,9 @@ describe('Codex setup', () => {
     expect(flags).toContain('features.prefer_mxc=true')
     // The app's tools are calls of their own, also for models that call tools only from scripts.
     expect(flags).toContain('features.code_mode.direct_only_tool_namespaces=["opergent"]')
+    // Every approval comes to the app, none to the automatic review of Codex.
+    expect(flags).toContain('approvals_reviewer="user"')
+    expect(flags).toContain('features.guardian_approval=false')
     const box = codexArgs(codexSetup(persona(), true))
     expect(box).toContain('features.shell_tool=false')
     expect(box).toContain('features.view_image=false')

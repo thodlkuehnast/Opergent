@@ -123,6 +123,10 @@ const ALWAYS: Record<string, TomlValue> = {
   'agents.enabled': false,
   // The app asks you; Codex must not ask in its own way.
   'tools.experimental_request_user_input.enabled': false,
+  // Every approval Codex asks for comes to the app, which shows you a card or asks the supervisor. Since 0.175, Codex
+  // otherwise lets a model of its own review some requests in sessions with OpenAI (auto-review).
+  approvals_reviewer: 'user',
+  'features.guardian_approval': false,
   // The app's tools (in their namespace, see turn.ts) are calls of their own, also for models that otherwise call
   // tools only from scripts, such as GPT-6.2 Sol: without commands, nothing runs such scripts.
   'features.code_mode.direct_only_tool_namespaces': [APP_TOOL_SERVER],

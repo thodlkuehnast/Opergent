@@ -29,6 +29,7 @@ export const MODELS: Record<Provider, ModelInfo[]> = {
     { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', efforts: CLAUDE_EFFORTS, defaultEffort: 'high', maxOutput: CLAUDE_MAX_OUTPUT }
   ],
   openai: [
+    { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', efforts: OPENAI_EFFORTS, defaultEffort: 'medium' },
     { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', efforts: OPENAI_EFFORTS, defaultEffort: 'medium' },
     { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', efforts: OPENAI_EFFORTS, defaultEffort: 'medium' },
     { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', efforts: OPENAI_EFFORTS, defaultEffort: 'medium' },
